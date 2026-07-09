@@ -1,0 +1,21 @@
+{
+  "name": "flowscribe-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Chrome Extension for Workflow Recording, Test Case Metadata Generation, and Advanced User Behavior Capture",
+  "scripts": {
+    "dev": "npx pnpm --filter flowscribe-extension dev",
+    "lint": "eslint . --ext .ts,.tsx",
+    "typecheck": "npx pnpm -r exec tsc --noEmit",
+    "test": "vitest run",
+    "build": "npx pnpm -r run build"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.5",
+    "eslint": "^8.57.0",
+    "@typescript-eslint/parser": "^7.1.0",
+    "@typescript-eslint/eslint-plugin": "^7.1.0",
+    "prettier": "^3.2.5",
+    "vitest": "^1.6.0"
+  }
+}

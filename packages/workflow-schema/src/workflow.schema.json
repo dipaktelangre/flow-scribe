@@ -1,0 +1,217 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowscribe.org/schemas/workflow.schema.json",
+  "title": "WorkflowRecording",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "workflowId": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "application": {
+      "type": "string"
+    },
+    "startUrl": {
+      "type": "string"
+    },
+    "createdAt": {
+      "type": "string"
+    },
+    "browser": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "userAgent": { "type": "string" },
+        "viewport": {
+          "type": "object",
+          "properties": {
+            "width": { "type": "integer" },
+            "height": { "type": "integer" }
+          },
+          "required": ["width", "height"]
+        }
+      },
+      "required": ["name", "userAgent", "viewport"]
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/WorkflowStep"
+      }
+    },
+    "extractionTargets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ExtractionTarget"
+      }
+    },
+    "networkMappings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/NetworkMapping"
+      }
+    },
+    "privacy": {
+      "type": "object",
+      "properties": {
+        "maskingRules": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "sensitiveFieldsMasked": {
+          "type": "integer"
+        }
+      },
+      "required": ["maskingRules", "sensitiveFieldsMasked"]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "workflowId",
+    "name",
+    "startUrl",
+    "createdAt",
+    "browser",
+    "steps",
+    "extractionTargets",
+    "networkMappings",
+    "privacy"
+  ],
+  "$defs": {
+    "WorkflowStep": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "order": { "type": "integer" },
+        "type": {
+          "type": "string",
+          "enum": ["navigate", "click", "dblclick", "fill", "select", "submit", "scroll", "keyboard", "wait", "extract"]
+        },
+        "intent": { "type": "string" },
+        "timestampOffsetMs": { "type": "number" },
+        "url": { "type": "string" },
+        "target": { "$ref": "#/$defs/ElementMetadata" },
+        "value": { "type": "string" },
+        "sensitive": { "type": "boolean" },
+        "scroll": {
+          "type": "object",
+          "properties": {
+            "fromY": { "type": "number" },
+            "toY": { "type": "number" },
+            "containerPath": { "type": "string" }
+          },
+          "required": ["fromY", "toY"]
+        },
+        "key": { "type": "string" },
+        "screenshotRef": { "type": "string" },
+        "networkRequestIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "required": ["id", "order", "type", "timestampOffsetMs", "url"]
+    },
+    "ElementMetadata": {
+      "type": "object",
+      "properties": {
+        "tagName": { "type": "string" },
+        "role": { "type": "string" },
+        "accessibleName": { "type": "string" },
+        "label": { "type": "string" },
+        "text": { "type": "string" },
+        "attributes": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "boundingBox": {
+          "type": "object",
+          "properties": {
+            "x": { "type": "number" },
+            "y": { "type": "number" },
+            "width": { "type": "number" },
+            "height": { "type": "number" }
+          },
+          "required": ["x", "y", "width", "height"]
+        },
+        "domPath": { "type": "string" },
+        "scrollContainerPath": { "type": "string" },
+        "inShadowDom": { "type": "boolean" },
+        "inIframe": { "type": "boolean" },
+        "selectors": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SelectorCandidate" }
+        }
+      },
+      "required": [
+        "tagName",
+        "attributes",
+        "boundingBox",
+        "domPath",
+        "inShadowDom",
+        "inIframe",
+        "selectors"
+      ]
+    },
+    "SelectorCandidate": {
+      "type": "object",
+      "properties": {
+        "strategy": {
+          "type": "string",
+          "enum": ["testid", "role", "label", "text", "css", "xpath"]
+        },
+        "value": { "type": "string" },
+        "confidence": { "type": "number" },
+        "unique": { "type": "boolean" },
+        "reason": { "type": "string" }
+      },
+      "required": ["strategy", "value", "confidence", "unique"]
+    },
+    "ExtractionTarget": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "targetKind": {
+          "type": "string",
+          "enum": ["table", "card", "widget", "text", "custom"]
+        },
+        "element": { "$ref": "#/$defs/ElementMetadata" },
+        "strategy": {
+          "type": "string",
+          "enum": ["dom", "network", "ocr"]
+        },
+        "schemaHint": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "enum": ["string", "number", "boolean"]
+          }
+        }
+      },
+      "required": ["id", "name", "targetKind", "element", "strategy"]
+    },
+    "NetworkMapping": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "triggeredByStepId": { "type": "string" },
+        "method": { "type": "string" },
+        "urlPattern": { "type": "string" },
+        "classification": {
+          "type": "string",
+          "enum": ["possible-data-source", "auth", "telemetry", "other"]
+        }
+      },
+      "required": ["id", "triggeredByStepId", "method", "urlPattern"]
+    }
+  }
+}
