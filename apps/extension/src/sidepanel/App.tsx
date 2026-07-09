@@ -141,29 +141,41 @@ export default function App() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-950 text-slate-100 font-sans">
+    <div className="flex flex-col h-screen bg-slate-950 text-slate-100 font-sans overflow-hidden">
+      {/* Sticky header */}
       <Header isRecording={isRecording} onOpenLibrary={() => setViewMode('library')} />
 
-      <main className="flex-1 p-4 flex flex-col space-y-4 overflow-y-auto">
-        <RecordingControls
-          isRecording={isRecording}
-          isPickerActive={isPickerActive}
-          stepCount={steps.length}
-          onToggleRecording={toggleRecording}
-          onTogglePicker={togglePicker}
-          onExport={handleExport}
-          onSave={() => setShowSaveModal(true)}
-          onClear={handleClearRecording}
-        />
+      {/* Compact toolbar strip */}
+      <RecordingControls
+        isRecording={isRecording}
+        isPickerActive={isPickerActive}
+        stepCount={steps.length}
+        onToggleRecording={toggleRecording}
+        onTogglePicker={togglePicker}
+        onExport={handleExport}
+        onSave={() => setShowSaveModal(true)}
+        onClear={handleClearRecording}
+        onGoHome={() => chrome.runtime.sendMessage({ type: 'CLEAR_CURRENT_RECORDING' })}
+      />
 
+      {/* Timeline — sole scrollable region */}
+      <main className="flex-1 flex flex-col min-h-0">
         <StepTimeline
           steps={steps}
           extractionTargetCount={recording?.extractionTargets?.length || 0}
           sensitiveFieldsMasked={recording?.privacy?.sensitiveFieldsMasked || 0}
           onDeleteStep={deleteStep}
           onEditStep={handleEditStep}
+          onLoadRecording={handleLoadRecording}
         />
       </main>
+
+      {/* Minimal footer */}
+      <footer className="px-3 py-1.5 border-t border-slate-800/40 bg-slate-900/20 text-center">
+        <p className="text-[8px] text-slate-600 font-medium tracking-wider uppercase">
+          FlowScribe v1.0
+        </p>
+      </footer>
 
       {showCodeModal && recording && (
         <CodeExportModal
@@ -186,12 +198,6 @@ export default function App() {
           onSave={handleSaveRecording}
         />
       )}
-
-      <footer className="p-3 border-t border-slate-800 bg-slate-900/20 text-center">
-        <p className="text-[9px] text-slate-500 font-semibold tracking-wider uppercase">
-          FlowScribe Studio • v1.0.0
-        </p>
-      </footer>
     </div>
   );
 }

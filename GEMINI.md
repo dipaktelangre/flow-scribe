@@ -20,6 +20,7 @@ FlowScribe is a Manifest V3 Chrome extension that records user browser interacti
 8. Permissions must be minimal. Justify every permission in code comments.
 9. Workflow metadata JSON is the single source of truth. Generated Playwright / Puppeteer code is derived output, never source.
 10. Every module must have unit tests. Every user-facing feature must have an e2e test.
+11. Upon completing any file changes or edits, always automatically run `npm run build` in the workspace root so the build artifacts are updated and ready for testing. Do not wait for the user to ask for a build.
 
 ## Selector priority (must follow in this order)
 1. data-testid / data-test / data-qa

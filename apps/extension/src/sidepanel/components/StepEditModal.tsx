@@ -72,35 +72,36 @@ export default function StepEditModal({ step, onClose, onSave }: StepEditModalPr
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl flex flex-col max-h-[85vh]">
+    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3.5">
+      <div className="w-full max-w-[280px] bg-slate-900 border border-slate-800 rounded-xl shadow-2xl flex flex-col max-h-[85vh] animate-slide-up">
         {/* Header */}
-        <header className="p-4 border-b border-slate-800/60 flex items-center justify-between">
+        <header className="px-3.5 py-2.5 border-b border-slate-800/60 flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-bold text-slate-200">Edit Step {step.order}</h3>
-            <p className="text-[10px] text-slate-500 mt-0.5">
+            <h3 className="text-xs font-bold text-slate-200">Edit Step {step.order}</h3>
+            <p className="text-[9px] text-slate-500 mt-0.5">
               Modify step properties below
             </p>
           </div>
           <button
             onClick={onClose}
-            className="w-7 h-7 rounded-full hover:bg-slate-800 flex items-center justify-center text-slate-400 cursor-pointer"
+            title="Close"
+            className="icon-btn text-slate-400 hover:text-red-400"
           >
-            <CloseIcon size={14} />
+            <CloseIcon size={12} />
           </button>
         </header>
 
         {/* Form Body */}
-        <div className="flex-1 p-4 space-y-4 overflow-y-auto">
+        <div className="flex-1 p-3.5 space-y-3 overflow-y-auto">
           {/* Step Type */}
           <div>
-            <label className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block mb-1.5">
+            <label className="text-[8px] text-slate-500 font-bold uppercase tracking-wider block mb-1">
               Step Type
             </label>
             <select
               value={stepType}
               onChange={(e) => setStepType(e.target.value as StepType)}
-              className="w-full bg-slate-950/60 border border-slate-800/60 rounded-lg px-3 py-2 text-xs text-slate-200 font-mono focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/20"
+              className="w-full bg-slate-950/60 border border-slate-850 rounded-lg px-2.5 py-1.5 text-[10px] text-slate-200 font-mono focus:outline-none focus:border-indigo-500/50"
             >
               {STEP_TYPES.map((t) => (
                 <option key={t} value={t}>
@@ -112,7 +113,7 @@ export default function StepEditModal({ step, onClose, onSave }: StepEditModalPr
 
           {/* Intent */}
           <div>
-            <label className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block mb-1.5">
+            <label className="text-[8px] text-slate-500 font-bold uppercase tracking-wider block mb-1">
               Intent / Description
             </label>
             <input
@@ -120,14 +121,14 @@ export default function StepEditModal({ step, onClose, onSave }: StepEditModalPr
               value={intent}
               onChange={(e) => setIntent(e.target.value)}
               placeholder="Describe what this step does..."
-              className="w-full bg-slate-950/60 border border-slate-800/60 rounded-lg px-3 py-2 text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/20"
+              className="w-full bg-slate-950/60 border border-slate-850 rounded-lg px-2.5 py-1.5 text-[10px] text-slate-200 placeholder:text-slate-650 focus:outline-none focus:border-indigo-500/50"
             />
           </div>
 
           {/* Value (only for fill/select steps) */}
           {hasValue && (
             <div>
-              <label className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block mb-1.5">
+              <label className="text-[8px] text-slate-500 font-bold uppercase tracking-wider block mb-1">
                 Value
               </label>
               <input
@@ -136,14 +137,14 @@ export default function StepEditModal({ step, onClose, onSave }: StepEditModalPr
                 onChange={(e) => setValue(e.target.value)}
                 disabled={step.sensitive}
                 placeholder={step.sensitive ? 'Masked — sensitive field' : 'Enter value...'}
-                className={`w-full bg-slate-950/60 border border-slate-800/60 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/20 ${
+                className={`w-full bg-slate-950/60 border border-slate-850 rounded-lg px-2.5 py-1.5 text-[10px] font-mono focus:outline-none focus:border-indigo-500/50 ${
                   step.sensitive
                     ? 'text-indigo-400 cursor-not-allowed opacity-60'
-                    : 'text-slate-200 placeholder:text-slate-600'
+                    : 'text-slate-200 placeholder:text-slate-650'
                 }`}
               />
               {step.sensitive && (
-                <p className="text-[9px] text-indigo-400/70 mt-1">
+                <p className="text-[8px] text-indigo-400/70 mt-0.5">
                   🔒 Sensitive field — value editing disabled
                 </p>
               )}
@@ -153,32 +154,29 @@ export default function StepEditModal({ step, onClose, onSave }: StepEditModalPr
           {/* Selector Preference */}
           {selectors.length > 0 && (
             <div>
-              <label className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block mb-1.5">
-                Preferred Selector ({selectors.length} candidates)
+              <label className="text-[8px] text-slate-500 font-bold uppercase tracking-wider block mb-1">
+                Preferred Selector ({selectors.length})
               </label>
-              <div className="space-y-1.5 max-h-40 overflow-y-auto">
+              <div className="space-y-1 max-h-32 overflow-y-auto">
                 {selectors.map((sel, idx) => (
                   <button
                     key={idx}
                     onClick={() => setSelectedSelectorIdx(idx)}
-                    className={`w-full text-left p-2 rounded-lg border transition-all text-[10px] font-mono cursor-pointer ${
+                    className={`w-full text-left p-1.5 rounded-lg border transition-all text-[9px] font-mono cursor-pointer ${
                       idx === selectedSelectorIdx
                         ? 'bg-indigo-950/40 border-indigo-500/40 text-indigo-300'
-                        : 'bg-slate-950/30 border-slate-800/40 text-slate-400 hover:border-slate-700/60'
+                        : 'bg-slate-950/30 border-slate-850 text-slate-400 hover:border-slate-700/60'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-0.5">
-                      <span className="font-bold uppercase text-[9px] opacity-70">
+                      <span className="font-bold uppercase text-[8px] opacity-70">
                         {sel.strategy}
                       </span>
-                      <span className="text-[9px] opacity-50">
+                      <span className="text-[8px] opacity-50">
                         {(sel.confidence * 100).toFixed(0)}% {sel.unique ? '✓ unique' : ''}
                       </span>
                     </div>
                     <p className="truncate">{sel.value}</p>
-                    {sel.reason && (
-                      <p className="text-[8px] opacity-50 mt-0.5 truncate">{sel.reason}</p>
-                    )}
                   </button>
                 ))}
               </div>
@@ -187,17 +185,17 @@ export default function StepEditModal({ step, onClose, onSave }: StepEditModalPr
         </div>
 
         {/* Footer */}
-        <footer className="p-4 border-t border-slate-800/60 flex space-x-3">
+        <footer className="px-3.5 py-2.5 border-t border-slate-800/60 flex space-x-2 bg-slate-900/40">
           <button
             onClick={handleSave}
-            className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-500 text-xs font-bold rounded-xl text-white shadow shadow-indigo-600/20 cursor-pointer border border-indigo-500/30 flex items-center justify-center space-x-1.5"
+            className="flex-1 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-[10px] font-bold rounded-lg text-white shadow shadow-indigo-600/10 cursor-pointer border border-indigo-500/20 flex items-center justify-center space-x-1"
           >
-            <CheckIcon size={14} />
-            <span>Save Changes</span>
+            <CheckIcon size={10} />
+            <span>Save</span>
           </button>
           <button
             onClick={onClose}
-            className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-xs font-bold rounded-xl text-slate-300 cursor-pointer border border-slate-750"
+            className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-[10px] font-bold rounded-lg text-slate-400 border border-slate-750"
           >
             Cancel
           </button>

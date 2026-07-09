@@ -61,31 +61,33 @@ export default function CodeExportModal({ recording, onClose }: CodeExportModalP
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3">
-      <div className="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-xl shadow-2xl flex flex-col h-full animate-slide-up">
-        <header className="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/50">
+    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-2.5">
+      <div className="w-full max-w-md bg-slate-900 border border-slate-800/80 rounded-xl shadow-2xl flex flex-col h-full max-h-[90vh] animate-slide-up overflow-hidden">
+        {/* Header */}
+        <header className="px-3.5 py-2.5 border-b border-slate-800 flex items-center justify-between bg-slate-900/40">
           <div>
-            <h3 className="text-sm font-bold text-slate-200">Export Workflow</h3>
-            <p className="text-[10px] text-slate-500 mt-0.5">Select a framework or data format</p>
+            <h3 className="text-xs font-bold text-slate-200">Export Workflow</h3>
+            <p className="text-[9px] text-slate-500">Select a framework or data format</p>
           </div>
           <button
             onClick={onClose}
-            className="w-7 h-7 rounded-full hover:bg-slate-800 flex items-center justify-center text-slate-400 cursor-pointer"
+            title="Close"
+            className="icon-btn text-slate-400 hover:text-red-400"
           >
-            <CloseIcon size={14} />
+            <CloseIcon size={12} />
           </button>
         </header>
 
-        {/* Tabs */}
-        <div className="flex border-b border-slate-800 overflow-x-auto hide-scrollbar">
+        {/* Tab row — compact scrollable */}
+        <div className="flex border-b border-slate-800/60 bg-slate-950/20 overflow-x-auto hide-scrollbar flex-shrink-0">
           {(['playwright', 'puppeteer', 'cypress', 'json', 'csv'] as ExportFormat[]).map((f) => (
             <button
               key={f}
               onClick={() => setFormat(f)}
-              className={`px-4 py-3 text-xs font-bold uppercase tracking-wider transition-colors border-b-2 whitespace-nowrap ${
+              className={`px-3.5 py-2 text-[9px] font-bold uppercase tracking-wider transition-colors border-b-2 whitespace-nowrap ${
                 format === f
                   ? 'border-indigo-500 text-indigo-400 bg-indigo-500/5'
-                  : 'border-transparent text-slate-500 hover:text-slate-300 hover:bg-slate-800/50'
+                  : 'border-transparent text-slate-500 hover:text-slate-300'
               }`}
             >
               {f}
@@ -93,40 +95,40 @@ export default function CodeExportModal({ recording, onClose }: CodeExportModalP
           ))}
         </div>
 
-        {/* Code View */}
-        <div className="flex-1 overflow-hidden flex flex-col bg-slate-950/80">
+        {/* Code view area */}
+        <div className="flex-1 overflow-hidden bg-slate-950/50 flex flex-col">
           <textarea
             readOnly
             value={generatedContent}
-            className="flex-1 w-full p-4 font-mono text-[10px] sm:text-xs text-indigo-300 bg-transparent resize-none focus:outline-none hide-scrollbar"
+            className="flex-1 w-full p-3 font-mono text-[9px] text-indigo-300 bg-transparent resize-none focus:outline-none"
             spellCheck={false}
           />
         </div>
 
-        {/* Footer Actions */}
-        <footer className="p-4 flex space-x-3 border-t border-slate-800 bg-slate-900/50">
+        {/* Footer */}
+        <footer className="px-3.5 py-2.5 flex gap-2 border-t border-slate-800 bg-slate-900/40 flex-shrink-0">
           <button
             onClick={handleCopy}
-            className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-500 text-xs font-bold rounded-xl text-white shadow shadow-indigo-600/20 cursor-pointer border border-indigo-500/30 flex items-center justify-center space-x-1.5"
+            className="flex-1 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-[10px] font-bold rounded-lg text-white shadow shadow-indigo-600/10 cursor-pointer border border-indigo-500/20 flex items-center justify-center space-x-1.5"
           >
             {copySuccess ? (
               <>
-                <CheckIcon size={14} />
+                <CheckIcon size={10} />
                 <span>Copied!</span>
               </>
             ) : (
               <>
-                <CopyIcon size={14} />
-                <span>Copy to clipboard</span>
+                <CopyIcon size={10} />
+                <span>Copy</span>
               </>
             )}
           </button>
           <button
             onClick={handleDownload}
-            className="flex-1 py-2 bg-slate-800 hover:bg-slate-700 text-xs font-bold rounded-xl text-slate-300 cursor-pointer border border-slate-700 flex items-center justify-center space-x-1.5"
+            className="flex-1 py-1.5 bg-slate-800 hover:bg-slate-700 text-[10px] font-bold rounded-lg text-slate-300 cursor-pointer border border-slate-700/60 flex items-center justify-center space-x-1.5"
           >
-            <DownloadIcon size={14} />
-            <span>Download file</span>
+            <DownloadIcon size={10} />
+            <span>Download</span>
           </button>
         </footer>
       </div>

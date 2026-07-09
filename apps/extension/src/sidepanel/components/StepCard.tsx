@@ -21,22 +21,22 @@ interface StepCardProps {
 function getStepColorClass(type: string): string {
   switch (type) {
     case 'navigate':
-      return 'from-sky-500/20 to-sky-600/10 border-sky-500/30 text-sky-300';
+      return 'from-sky-500/15 to-sky-600/5 border-sky-500/25 text-sky-300';
     case 'click':
     case 'dblclick':
-      return 'from-emerald-500/20 to-emerald-600/10 border-emerald-500/30 text-emerald-300';
+      return 'from-emerald-500/15 to-emerald-600/5 border-emerald-500/25 text-emerald-300';
     case 'fill':
-      return 'from-indigo-500/20 to-indigo-600/10 border-indigo-500/30 text-indigo-300';
+      return 'from-indigo-500/15 to-indigo-600/5 border-indigo-500/25 text-indigo-300';
     case 'select':
-      return 'from-amber-500/20 to-amber-600/10 border-amber-500/30 text-amber-300';
+      return 'from-amber-500/15 to-amber-600/5 border-amber-500/25 text-amber-300';
     case 'submit':
-      return 'from-fuchsia-500/20 to-fuchsia-600/10 border-fuchsia-500/30 text-fuchsia-300';
+      return 'from-fuchsia-500/15 to-fuchsia-600/5 border-fuchsia-500/25 text-fuchsia-300';
     case 'scroll':
-      return 'from-cyan-500/20 to-cyan-600/10 border-cyan-500/30 text-cyan-300';
+      return 'from-cyan-500/15 to-cyan-600/5 border-cyan-500/25 text-cyan-300';
     case 'keyboard':
-      return 'from-orange-500/20 to-orange-600/10 border-orange-500/30 text-orange-300';
+      return 'from-orange-500/15 to-orange-600/5 border-orange-500/25 text-orange-300';
     default:
-      return 'from-slate-500/20 to-slate-600/10 border-slate-500/30 text-slate-300';
+      return 'from-slate-500/15 to-slate-600/5 border-slate-500/25 text-slate-300';
   }
 }
 
@@ -61,7 +61,8 @@ function getBestSelector(target?: any): string {
 }
 
 /**
- * Individual step card displaying step type, selector, value, and action buttons.
+ * Compact step card — denser layout with inline icon + type + time.
+ * Edit/delete buttons appear on hover.
  */
 export default function StepCard({ step, onDelete, onEdit }: StepCardProps) {
   const colorClass = getStepColorClass(step.type);
@@ -70,82 +71,84 @@ export default function StepCard({ step, onDelete, onEdit }: StepCardProps) {
 
   return (
     <div
-      className={`p-3 bg-gradient-to-r border rounded-xl flex items-start space-x-3 transition-all duration-200 group hover:shadow-md relative ${colorClass}`}
+      className={`px-2.5 py-2 bg-gradient-to-r border rounded-lg flex items-start space-x-2 transition-all duration-150 group hover:shadow-sm relative ${colorClass}`}
     >
-      <div className="flex-shrink-0 w-7 h-7 rounded-lg bg-slate-950/40 border border-current/10 flex items-center justify-center shadow">
-        <StepIcon size={14} />
+      {/* Step icon */}
+      <div className="flex-shrink-0 w-6 h-6 rounded-md bg-slate-950/40 border border-current/10 flex items-center justify-center">
+        <StepIcon size={12} />
       </div>
-      <div className="flex-1 min-w-0 pr-6">
+
+      {/* Content */}
+      <div className="flex-1 min-w-0 pr-5">
+        {/* Top row: step type + offset */}
         <div className="flex items-center justify-between">
-          <span className="text-[10px] font-mono font-bold opacity-60">Step {step.order}</span>
-          <span className="text-[9px] font-mono font-medium opacity-50 bg-slate-950/20 px-1.5 py-0.25 rounded">
+          <span className="text-[10px] font-semibold text-slate-200 capitalize truncate">
+            {step.type}{step.target?.tagName ? ` ‹${step.target.tagName}›` : ''}
+          </span>
+          <span className="text-[8px] font-mono text-slate-500 flex-shrink-0 ml-2">
             {formatOffset(step.timestampOffsetMs)}
           </span>
         </div>
-        <p className="text-[11px] font-semibold text-slate-200 mt-1 capitalize truncate">
-          {step.type} {step.target?.tagName ? `<${step.target.tagName}>` : ''}
-        </p>
 
+        {/* URL for navigate */}
         {step.type === 'navigate' && (
-          <p className="text-[10px] text-slate-400/90 mt-0.5 font-mono truncate select-all">
+          <p className="text-[9px] text-slate-500 font-mono truncate mt-0.5 select-all">
             {step.url}
           </p>
         )}
 
+        {/* Best selector */}
         {bestSelector && (
-          <p className="text-[9px] text-slate-400/80 font-mono mt-0.5 truncate bg-slate-950/30 p-1 rounded">
+          <p className="text-[8px] text-slate-500 font-mono truncate mt-0.5 bg-slate-950/30 px-1 py-px rounded">
             {bestSelector}
           </p>
         )}
 
+        {/* Value */}
         {step.value !== undefined && (
-          <div className="mt-1 flex items-center space-x-1.5 text-[10px]">
-            <span className="text-slate-500 font-medium">Value:</span>
-            <span
-              className={`font-mono px-1 rounded ${
-                step.sensitive
-                  ? 'bg-indigo-950/30 text-indigo-400 font-semibold'
-                  : 'bg-slate-950/40 text-slate-300'
-              }`}
-            >
+          <div className="mt-0.5 flex items-center space-x-1 text-[9px]">
+            <span className={`font-mono px-1 rounded truncate max-w-[160px] ${
+              step.sensitive
+                ? 'bg-indigo-950/30 text-indigo-400'
+                : 'bg-slate-950/30 text-slate-400'
+            }`}>
               {step.value}
             </span>
           </div>
         )}
 
+        {/* Scroll data */}
         {step.type === 'scroll' && step.scroll && (
-          <p className="text-[9px] text-slate-400/80 font-mono mt-0.5 truncate bg-slate-950/30 p-1 rounded">
-            Y: {step.scroll.fromY} → {step.scroll.toY} ({step.scroll.containerPath})
+          <p className="text-[8px] text-slate-500 font-mono mt-0.5 truncate">
+            Y: {step.scroll.fromY} → {step.scroll.toY}
           </p>
         )}
 
+        {/* Keyboard shortcut */}
         {step.type === 'keyboard' && step.key && (
-          <div className="mt-1 flex items-center space-x-1.5 text-[10px]">
-            <span className="text-slate-500 font-medium">Trigger Key:</span>
-            <span className="font-mono px-1.5 py-0.5 rounded bg-slate-950/40 text-orange-300 font-bold border border-orange-950/30">
-              {step.key}
-            </span>
-          </div>
+          <span className="inline-block mt-0.5 font-mono text-[9px] px-1 py-px rounded bg-slate-950/40 text-orange-300 border border-orange-950/30 font-bold">
+            {step.key}
+          </span>
         )}
 
         <ScreenshotPreview screenshotRef={step.screenshotRef} stepOrder={step.order} />
       </div>
 
-      {/* Step Actions */}
-      <div className="absolute right-3 top-3 flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
+      {/* Hover actions */}
+      <div className="absolute right-2 top-2 flex items-center space-x-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
         <button
           onClick={() => onEdit(step)}
           title="Edit step"
-          className="w-6 h-6 rounded-md hover:bg-indigo-500/20 hover:text-indigo-400 flex items-center justify-center cursor-pointer border border-transparent hover:border-indigo-500/10 text-slate-400"
+          className="w-5 h-5 rounded hover:bg-indigo-500/20 hover:text-indigo-400 flex items-center justify-center cursor-pointer text-slate-500"
         >
-          <EditIcon size={12} />
+          <EditIcon size={10} />
         </button>
         <button
           onClick={() => onDelete(step.id)}
           title="Delete step"
-          className="w-6 h-6 rounded-md hover:bg-red-500/20 hover:text-red-400 flex items-center justify-center cursor-pointer border border-transparent hover:border-red-500/10 text-slate-400"
+          className="w-5 h-5 rounded hover:bg-red-500/20 hover:text-red-400 flex items-center justify-center cursor-pointer text-slate-500"
         >
-          <DeleteIcon size={12} />
+          <DeleteIcon size={10} />
         </button>
       </div>
     </div>
