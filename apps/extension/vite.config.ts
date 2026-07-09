@@ -21,9 +21,16 @@ export default defineConfig({
     react(),
     crx({ manifest }),
   ],
+  legacy: {
+    skipWebSocketTokenCheck: true,
+  },
   server: {
+    port: 5200,
+    strictPort: true,
     hmr: {
       host: 'localhost',
+      port: 5200,
+      clientPort: 5200,
     },
   },
 });

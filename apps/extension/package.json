@@ -9,8 +9,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "codegen": "workspace:*",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "selector-engine": "workspace:*",
+    "workflow-schema": "workspace:*"
   },
   "devDependencies": {
     "@crxjs/vite-plugin": "2.0.0-beta.23",

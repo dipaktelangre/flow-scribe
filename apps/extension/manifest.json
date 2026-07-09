@@ -35,9 +35,15 @@
     "activeTab",
     "scripting",
     "storage",
-    "sidePanel"
+    "sidePanel",
+    "webRequest"
   ],
   "host_permissions": [
-    "<all_urls>"
-  ]
+    "<all_urls>",
+    "http://localhost/*",
+    "ws://localhost/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' http://localhost:*; object-src 'self'; connect-src 'self' ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*"
+  }
 }
