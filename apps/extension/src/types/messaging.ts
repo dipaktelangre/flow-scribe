@@ -10,7 +10,9 @@ export type MessageType =
   | 'GET_STATUS'
   | 'RECORDING_STATUS_RESPONSE'
   | 'TOGGLE_TARGET_PICKER'
-  | 'ADD_EXTRACTION_TARGET';
+  | 'ADD_EXTRACTION_TARGET'
+  | 'UPDATE_STEP'
+  | 'REORDER_STEPS';
 
 /**
  * Request to start recording.
@@ -79,6 +81,64 @@ export interface AddExtractionTargetMessage {
 }
 
 /**
+ * Request to update an existing step's editable fields.
+ */
+export interface UpdateStepMessage {
+  type: 'UPDATE_STEP';
+  payload: {
+    /** ID of the step to update. */
+    stepId: string;
+    /** Partial update fields — only provided fields are merged. */
+    updates: {
+      intent?: string;
+      value?: string;
+      type?: WorkflowStep['type'];
+      /** Index into the selectors array to promote as the preferred selector. */
+      preferredSelectorIndex?: number;
+    };
+  };
+}
+
+/**
+ * Request to reorder steps by providing the new ordered list of step IDs.
+ */
+export interface ReorderStepsMessage {
+  type: 'REORDER_STEPS';
+  payload: {
+    /** Array of step IDs in the desired new order. */
+    orderedStepIds: string[];
+  };
+}
+
+/**
+ * Request to save the current recording to IndexedDB.
+ */
+export interface SaveCurrentRecordingMessage {
+  type: 'SAVE_CURRENT_RECORDING';
+  payload: {
+    name: string;
+    suiteId?: string;
+  };
+}
+
+/**
+ * Request to load a recording from IndexedDB into the active session.
+ */
+export interface LoadRecordingMessage {
+  type: 'LOAD_RECORDING';
+  payload: {
+    workflowId: string;
+  };
+}
+
+/**
+ * Request to discard the current active recording.
+ */
+export interface ClearCurrentRecordingMessage {
+  type: 'CLEAR_CURRENT_RECORDING';
+}
+
+/**
  * Union type representing all possible typed messages in the extension.
  */
 export type ExtensionMessage =
@@ -88,4 +148,9 @@ export type ExtensionMessage =
   | GetStatusMessage
   | RecordingStatusResponseMessage
   | ToggleTargetPickerMessage
-  | AddExtractionTargetMessage;
+  | AddExtractionTargetMessage
+  | UpdateStepMessage
+  | ReorderStepsMessage
+  | SaveCurrentRecordingMessage
+  | LoadRecordingMessage
+  | ClearCurrentRecordingMessage;

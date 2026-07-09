@@ -1,6 +1,7 @@
 import { WorkflowStep, ElementMetadata, SelectorCandidate, isSensitiveField } from 'workflow-schema';
 import { buildSelectorCandidates, getAccessibleName } from 'selector-engine';
 import { AddStepMessage } from '../types/messaging';
+import { showAnnotationUI } from './picker-ui';
 
 let isListening = false;
 let lastUrl = window.location.href;
@@ -151,15 +152,31 @@ let scrollTargetElement: HTMLElement | null = null;
 
 /**
  * Traverses event path to find the actual originating target, including elements inside Shadow DOM.
+ * Returns null if the event originated from within the FlowScribe extension UI overlay.
  */
 function getDeepEventTarget(event: Event): HTMLElement | null {
   if (typeof event.composedPath === 'function') {
     const path = event.composedPath();
+    
+    // Ignore events from our custom UI
+    if (path.some(el => {
+      const e = el as HTMLElement;
+      return e.id === 'flowscribe-annotation-ui-root' || e.id === 'flowscribe-picker-overlay';
+    })) {
+      return null;
+    }
+
     if (path.length > 0) {
       return path[0] as HTMLElement;
     }
   }
-  return event.target as HTMLElement;
+  
+  const target = event.target as HTMLElement;
+  if (target && (target.id === 'flowscribe-annotation-ui-root' || target.id === 'flowscribe-picker-overlay')) {
+    return null;
+  }
+  
+  return target;
 }
 
 /**
@@ -496,43 +513,64 @@ function handlePickerClick(event: MouseEvent) {
   event.stopPropagation();
 
   if (hoveredElement) {
-    const targetName = prompt('Enter a name for this extraction target (e.g. product_price):');
-    if (targetName && targetName.trim()) {
-      let targetKind: 'text' | 'table' = 'text';
-      let schemaHint: Record<string, 'string'> | undefined;
+    const targetEl = hoveredElement;
+    const tagName = targetEl.tagName.toLowerCase();
+    const rect = targetEl.getBoundingClientRect();
 
-      const tagName = hoveredElement.tagName.toLowerCase();
-      if (tagName === 'table') {
-        targetKind = 'table';
-        schemaHint = {};
-        const headers = hoveredElement.querySelectorAll('th');
-        headers.forEach((th, idx) => {
-          const colName = th.textContent?.trim() || `column_${idx + 1}`;
-          schemaHint![colName] = 'string';
+    disableTargetPicker(); // freeze the highlight overlay state
+
+    showAnnotationUI(
+      rect,
+      tagName,
+      (targetName) => {
+        // On Save
+        let targetKind: 'text' | 'table' = 'text';
+        let schemaHint: Record<string, 'string'> | undefined;
+
+        if (tagName === 'table') {
+          targetKind = 'table';
+          schemaHint = {};
+          const headers = targetEl.querySelectorAll('th');
+          headers.forEach((th, idx) => {
+            const colName = th.textContent?.trim() || `column_${idx + 1}`;
+            schemaHint![colName] = 'string';
+          });
+        }
+
+        chrome.runtime.sendMessage({
+          type: 'ADD_EXTRACTION_TARGET',
+          payload: {
+            target: {
+              name: targetName.trim(),
+              targetKind,
+              element: getElementMetadata(targetEl),
+              strategy: 'dom',
+              schemaHint,
+            },
+          },
+        });
+
+        // Sync the sidepanel picker state
+        chrome.runtime.sendMessage({
+          type: 'TOGGLE_TARGET_PICKER',
+          payload: { active: false }
+        });
+      },
+      () => {
+        // On Cancel
+        chrome.runtime.sendMessage({
+          type: 'TOGGLE_TARGET_PICKER',
+          payload: { active: false }
         });
       }
-
-      chrome.runtime.sendMessage({
-        type: 'ADD_EXTRACTION_TARGET',
-        payload: {
-          target: {
-            name: targetName.trim(),
-            targetKind,
-            element: getElementMetadata(hoveredElement),
-            strategy: 'dom',
-            schemaHint,
-          },
-        },
-      });
-    }
+    );
+  } else {
+    disableTargetPicker();
+    chrome.runtime.sendMessage({
+      type: 'TOGGLE_TARGET_PICKER',
+      payload: { active: false }
+    });
   }
-
-  disableTargetPicker();
-  // Sync the sidepanel picker state
-  chrome.runtime.sendMessage({
-    type: 'TOGGLE_TARGET_PICKER',
-    payload: { active: false }
-  });
 }
 
 function enableTargetPicker() {

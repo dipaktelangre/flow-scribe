@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "codegen": "workspace:*",
+    "dexie": "^4.4.4",
+    "dexie-react-hooks": "^4.4.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "selector-engine": "workspace:*",

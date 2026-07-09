@@ -1,5 +1,6 @@
 import { WorkflowRecording, WorkflowStep } from 'workflow-schema';
 import { ExtensionMessage, RecordingStatusResponseMessage } from '../types/messaging';
+import { db } from './db';
 
 chrome.runtime.onInstalled.addListener(() => {
   console.log('FlowScribe Extension Installed!');
@@ -153,6 +154,15 @@ async function handleMessage(message: ExtensionMessage, sender: chrome.runtime.M
 
       await chrome.storage.local.set({ currentRecording: recording });
       await broadcastStatus();
+
+      // Smart screenshot capture: auto-capture for meaningful interaction steps
+      const screenshotStepTypes = ['navigate', 'click', 'dblclick', 'fill', 'select', 'submit'];
+      if (screenshotStepTypes.includes(completedStep.type)) {
+        captureScreenshot(recording.workflowId, completedStep.id).catch((err) => {
+          console.warn('Screenshot capture failed:', err);
+        });
+      }
+
       return { ok: true };
     }
 
@@ -187,6 +197,112 @@ async function handleMessage(message: ExtensionMessage, sender: chrome.runtime.M
       };
       recording.extractionTargets.push(target);
       await chrome.storage.local.set({ currentRecording: recording });
+      await broadcastStatus();
+      return { ok: true };
+    }
+
+    case 'UPDATE_STEP': {
+      const data = await chrome.storage.local.get(['currentRecording']);
+      if (!data.currentRecording) {
+        return { ok: false, reason: 'No active recording' };
+      }
+      const recording = data.currentRecording as WorkflowRecording;
+      const stepIndex = recording.steps.findIndex((s) => s.id === message.payload.stepId);
+      if (stepIndex === -1) {
+        return { ok: false, reason: 'Step not found' };
+      }
+      const step = recording.steps[stepIndex];
+      const { updates } = message.payload;
+
+      if (updates.intent !== undefined) {
+        step.intent = updates.intent;
+      }
+      if (updates.value !== undefined) {
+        step.value = updates.value;
+      }
+      if (updates.type !== undefined) {
+        step.type = updates.type;
+      }
+      // Promote a preferred selector to the front of the selectors array
+      if (updates.preferredSelectorIndex !== undefined && step.target?.selectors) {
+        const idx = updates.preferredSelectorIndex;
+        if (idx >= 0 && idx < step.target.selectors.length) {
+          const [promoted] = step.target.selectors.splice(idx, 1);
+          step.target.selectors.unshift(promoted);
+        }
+      }
+
+      recording.steps[stepIndex] = step;
+      await chrome.storage.local.set({ currentRecording: recording });
+      await broadcastStatus();
+      return { ok: true };
+    }
+
+    case 'REORDER_STEPS': {
+      const data = await chrome.storage.local.get(['currentRecording']);
+      if (!data.currentRecording) {
+        return { ok: false, reason: 'No active recording' };
+      }
+      const recording = data.currentRecording as WorkflowRecording;
+      const { orderedStepIds } = message.payload;
+
+      // Rebuild the steps array in the new order
+      const stepMap = new Map(recording.steps.map((s) => [s.id, s]));
+      const reordered: WorkflowStep[] = [];
+      for (const id of orderedStepIds) {
+        const step = stepMap.get(id);
+        if (step) {
+          reordered.push(step);
+        }
+      }
+      // Re-assign order numbers
+      reordered.forEach((step, idx) => {
+        step.order = idx + 1;
+      });
+      recording.steps = reordered;
+      await chrome.storage.local.set({ currentRecording: recording });
+      await broadcastStatus();
+      return { ok: true };
+    }
+
+    case 'SAVE_CURRENT_RECORDING': {
+      const data = await chrome.storage.local.get(['recordingState', 'currentRecording']);
+      if (!data.currentRecording) {
+        return { ok: false, reason: 'No active recording' };
+      }
+      const recording = data.currentRecording as WorkflowRecording;
+      const { name, suiteId } = message.payload;
+
+      await db.recordings.put({
+        workflowId: recording.workflowId,
+        suiteId,
+        name,
+        recording,
+        createdAt: recording.createdAt,
+        updatedAt: new Date().toISOString(),
+      });
+
+      // Clear the current active session
+      await chrome.storage.local.set({ recordingState: 'idle', currentRecording: null });
+      await broadcastStatus();
+      return { ok: true };
+    }
+
+    case 'LOAD_RECORDING': {
+      const record = await db.recordings.get(message.payload.workflowId);
+      if (!record) {
+        return { ok: false, reason: 'Recording not found' };
+      }
+      await chrome.storage.local.set({
+        recordingState: 'stopped',
+        currentRecording: record.recording,
+      });
+      await broadcastStatus();
+      return { ok: true };
+    }
+
+    case 'CLEAR_CURRENT_RECORDING': {
+      await chrome.storage.local.set({ recordingState: 'idle', currentRecording: null });
       await broadcastStatus();
       return { ok: true };
     }
@@ -291,3 +407,47 @@ chrome.webRequest.onBeforeRequest.addListener(
   },
   { urls: ['<all_urls>'] }
 );
+
+/**
+ * Captures a screenshot of the active tab and stores it in IndexedDB.
+ * Updates the step's screenshotRef field in the current recording.
+ *
+ * Uses chrome.tabs.captureVisibleTab which requires the activeTab permission.
+ */
+async function captureScreenshot(workflowId: string, stepId: string): Promise<void> {
+  try {
+    // Small delay to let the page render after the action
+    await new Promise((resolve) => setTimeout(resolve, 250));
+
+    const dataUrl = await chrome.tabs.captureVisibleTab(undefined as any, {
+      format: 'png',
+      quality: 80,
+    });
+
+    const screenshotId = crypto.randomUUID();
+
+    // Store in IndexedDB
+    await db.screenshots.put({
+      id: screenshotId,
+      workflowId,
+      stepId,
+      dataUrl,
+      createdAt: new Date().toISOString(),
+    });
+
+    // Update the step's screenshotRef in chrome.storage.local
+    const data = await chrome.storage.local.get(['currentRecording']);
+    if (data.currentRecording) {
+      const recording = data.currentRecording as WorkflowRecording;
+      const step = recording.steps.find((s) => s.id === stepId);
+      if (step) {
+        step.screenshotRef = screenshotId;
+        await chrome.storage.local.set({ currentRecording: recording });
+      }
+    }
+  } catch (err) {
+    // Non-fatal: screenshot capture can fail if tab is not focusable
+    console.warn(`Screenshot capture skipped for step ${stepId}:`, err);
+  }
+}
+

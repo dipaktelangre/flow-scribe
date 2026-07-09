@@ -35,6 +35,22 @@ function getPlaywrightLocator(candidate: SelectorCandidate): string {
 }
 
 /**
+ * Sanitizes a string to be used as a valid JavaScript variable name.
+ */
+function sanitizeVarName(name: string): string {
+  // Remove non-alphanumeric characters, camelCase words
+  return name
+    .replace(/[^a-zA-Z0-9$_\s]/g, '')
+    .split(/\s+/)
+    .map((word, idx) => 
+      idx === 0 
+        ? word.toLowerCase() 
+        : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+    )
+    .join('');
+}
+
+/**
  * Transpiles a FlowScribe WorkflowRecording into clean, executable Playwright TypeScript code.
  * 
  * @param recording The WorkflowRecording to transpile.
@@ -136,23 +152,24 @@ export function generatePlaywright(recording: WorkflowRecording): string {
     
     for (const target of recording.extractionTargets) {
       lines.push(`  // Extract data target: ${target.name}`);
+      const varName = sanitizeVarName(target.name) || `extractedData${Date.now()}`;
       const bestLocator = target.element.selectors?.[0]
         ? getPlaywrightLocator(target.element.selectors[0])
         : `page.locator('${target.element.domPath}')`;
 
       if (target.targetKind === 'table') {
-        lines.push(`  const ${target.name}Rows = ${bestLocator}.locator('tr');`);
-        lines.push(`  const ${target.name}Data = await ${target.name}Rows.evaluateAll((rows) => {`);
+        lines.push(`  const ${varName}Rows = ${bestLocator}.locator('tr');`);
+        lines.push(`  const ${varName}Data = await ${varName}Rows.evaluateAll((rows) => {`);
         lines.push(`    return rows.map(row => {`);
         lines.push(`      const cells = Array.from(row.querySelectorAll('td'));`);
         lines.push(`      return cells.map(c => c.textContent?.trim() || '');`);
         lines.push(`    });`);
         lines.push(`  });`);
-        lines.push(`  console.log('Extracted table:', ${target.name}Data);`);
+        lines.push(`  console.log('Extracted table:', ${varName}Data);`);
       } else {
-        lines.push(`  const ${target.name}Text = await ${bestLocator}.textContent();`);
-        lines.push(`  expect(${target.name}Text).toBeDefined();`);
-        lines.push(`  console.log('Extracted data (${target.name}):', ${target.name}Text?.trim());`);
+        lines.push(`  const ${varName}Text = await ${bestLocator}.textContent();`);
+        lines.push(`  expect(${varName}Text).toBeDefined();`);
+        lines.push(`  console.log('Extracted data (${target.name}):', ${varName}Text?.trim());`);
       }
       lines.push('');
     }
