@@ -35,11 +35,12 @@ test('records and replays scrolling of nested elements', async ({ context, exten
   // Stop recording
   await panelPage.bringToFront();
   await panelPage.getByRole('button', { name: 'Stop Recording' }).click();
+  // Reset page and Replay
   await page.bringToFront();
   await page.reload();
   await expect(page.locator('#scroll-result')).toHaveText(''); // Ensure reset
   
-  await panelPage.bringToFront();
+  // Play back (keep target tab 'page' active in window by not bringing panelPage to front)
   await panelPage.getByRole('button', { name: 'Play' }).click();
 
   // Wait for replay to finish

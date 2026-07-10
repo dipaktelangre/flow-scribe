@@ -37,7 +37,7 @@ test('records and replays keyboard Tab navigation and Enter submission', async (
   await page.reload();
   await expect(page.locator('#key-result')).toHaveText(''); // Ensure reset
   
-  await panelPage.bringToFront();
+  // Play back (keep target tab 'page' active in window by not bringing panelPage to front)
   await panelPage.getByRole('button', { name: 'Play' }).click();
 
   // Wait for replay to finish

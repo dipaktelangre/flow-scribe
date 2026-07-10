@@ -149,6 +149,7 @@ let lastScrollLeft = 0;
 let scrollStartTop = 0;
 let scrollStartLeft = 0;
 let scrollTargetElement: HTMLElement | null = null;
+const lastKnownScrollPositions = new WeakMap<HTMLElement, { top: number; left: number }>();
 
 /**
  * Traverses event path to find the actual originating target, including elements inside Shadow DOM.
@@ -200,15 +201,19 @@ function handleScroll(event: Event) {
 
   if (!element) return;
 
+  const lastKnown = lastKnownScrollPositions.get(element) || { top: 0, left: 0 };
+
   if (scrollTargetElement !== element) {
     flushActiveScroll();
     scrollTargetElement = element;
-    scrollStartTop = scrollTop;
-    scrollStartLeft = scrollLeft;
+    scrollStartTop = lastKnown.top;
+    scrollStartLeft = lastKnown.left;
   }
 
   lastScrollTop = scrollTop;
   lastScrollLeft = scrollLeft;
+
+  lastKnownScrollPositions.set(element, { top: scrollTop, left: scrollLeft });
 
   clearTimeout(activeScrollTimeout);
   activeScrollTimeout = setTimeout(() => {

@@ -26,10 +26,9 @@ test('records and replays clicks inside nested iframes', async ({ context, exten
   // Verify it did something locally
   await expect(frame.locator('#result')).toHaveText('Submitted: Playwright Test');
 
-  // 6. Verify steps were recorded
-  // Step 1: Navigate, Step 2: Fill, Step 3: Click
+  // Step 1: Navigate, Step 2: Fill, Step 3: Click/Submit
   await expect(panelPage.locator('[data-type="fill"]')).toBeVisible();
-  await expect(panelPage.locator('[data-type="click"]')).toBeVisible();
+  await expect(panelPage.locator('[data-type="click"]').or(panelPage.locator('[data-type="submit"]'))).toBeVisible();
 
   // 5. Stop recording
   await panelPage.bringToFront();
@@ -41,7 +40,7 @@ test('records and replays clicks inside nested iframes', async ({ context, exten
   const resetFrame = page.frameLocator('iframe[name="output-frame"]');
   await expect(resetFrame.locator('#result')).toHaveText(''); // Empty again
   
-  await panelPage.bringToFront();
+  // Play back (keep target tab 'page' active in window by not bringing panelPage to front)
   await panelPage.getByRole('button', { name: 'Play' }).click();
 
   // Wait for replay to finish

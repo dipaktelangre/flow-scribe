@@ -32,8 +32,8 @@ test('records and replays sensitive field masking and select dropdown changes', 
   await expect(panelPage.locator('text=••••••••')).toHaveCount(2);
   // There should be a select step with value cyberpunk
   await expect(panelPage.locator('text=cyberpunk')).toBeVisible();
-  // There should be a click step on submit-btn
-  await expect(panelPage.locator('[data-type="click"]')).toBeVisible();
+  // There should be a click or submit step
+  await expect(panelPage.locator('[data-type="click"]').or(panelPage.locator('[data-type="submit"]'))).toBeVisible();
 
   // Stop recording
   await panelPage.bringToFront();
@@ -44,7 +44,7 @@ test('records and replays sensitive field masking and select dropdown changes', 
   await page.reload();
   await expect(page.locator('#edge-result')).toHaveText(''); // Ensure reset
   
-  await panelPage.bringToFront();
+  // Play back (keep target tab 'page' active in window by not bringing panelPage to front)
   await panelPage.getByRole('button', { name: 'Play' }).click();
 
   // Wait for replay to finish

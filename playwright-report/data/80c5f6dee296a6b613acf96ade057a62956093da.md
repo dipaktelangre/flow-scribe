@@ -14,87 +14,16 @@
 ```
 Error: expect(locator).toBeVisible() failed
 
-Locator: locator('[data-type="fill"]')
+Locator: locator('[data-type="wait"]')
 Expected: visible
-Timeout: 5000ms
-Error: element(s) not found
+Error: strict mode violation: locator('[data-type="wait"]') resolved to 2 elements:
+    1) <div data-type="wait" data-active-step="false">…</div> aka locator('div').filter({ hasText: 'wait+0.0s2063' }).nth(4)
+    2) <div data-type="wait" data-active-step="false">…</div> aka locator('div').filter({ hasText: 'wait+2.1s3870' }).nth(4)
 
 Call log:
   - Expect "toBeVisible" with timeout 5000ms
-  - waiting for locator('[data-type="fill"]')
+  - waiting for locator('[data-type="wait"]')
 
-```
-
-```yaml
-- banner:
-  - text: FS
-  - heading "FlowScribe" [level=1]
-  - text: REC
-  - button "Recording Library":
-    - img
-- button "Stop Recording"
-- paragraph: Recording...
-- button "Mark Data Target":
-  - img
-- text: "5"
-- main:
-  - text: Timeline · 5
-  - img
-  - text: navigate 0s
-  - paragraph
-  - button "Edit step":
-    - img
-  - button "Delete step":
-    - img
-  - img
-  - text: navigate +0.0s
-  - paragraph: http://localhost:3000/pages/dynamic-spa
-  - button "Edit step":
-    - img
-  - button "Delete step":
-    - img
-  - img
-  - text: click ‹button› +2.1s
-  - paragraph: role=button[name="Load Async Content"]
-  - button "Screenshot of step 3 Screenshot":
-    - img "Screenshot of step 3"
-    - img
-    - text: Screenshot
-    - button "Download screenshot":
-      - img
-  - button "Edit step":
-    - img
-  - button "Delete step":
-    - img
-  - img
-  - text: fill ‹input› +5.9s
-  - paragraph: "#spa-input"
-  - text: Test SPA Input
-  - button "Screenshot of step 4 Screenshot":
-    - img "Screenshot of step 4"
-    - img
-    - text: Screenshot
-    - button "Download screenshot":
-      - img
-  - button "Edit step":
-    - img
-  - button "Delete step":
-    - img
-  - img
-  - text: click ‹button› +6.2s
-  - paragraph: role=button[name="Submit SPA"]
-  - button "Screenshot of step 5 Screenshot":
-    - img "Screenshot of step 5"
-    - img
-    - text: Screenshot
-    - button "Download screenshot":
-      - img
-  - button "Edit step":
-    - img
-  - button "Delete step":
-    - img
-- contentinfo:
-  - paragraph: FlowScribe v1.0
 ```
 
 # Test source
@@ -129,10 +58,10 @@ Call log:
   27 | 
   28 |   // Verify steps were recorded
   29 |   // Navigate, Click (Load SPA), Wait, Fill, Click (Submit)
-> 30 |   await expect(panelPage.locator('[data-type="fill"]')).toBeVisible();
-     |                                                         ^ Error: expect(locator).toBeVisible() failed
+  30 |   await expect(panelPage.locator('[data-type="fill"]')).toBeVisible();
   31 |   await expect(panelPage.locator('[data-type="click"]')).toHaveCount(2);
-  32 |   await expect(panelPage.locator('[data-type="wait"]')).toBeVisible();
+> 32 |   await expect(panelPage.locator('[data-type="wait"]')).toBeVisible();
+     |                                                         ^ Error: expect(locator).toBeVisible() failed
   33 | 
   34 |   // Stop recording
   35 |   await panelPage.bringToFront();

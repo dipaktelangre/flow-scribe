@@ -29,7 +29,7 @@ test('records and replays dynamic SPA with delayed elements and synthetic events
   // Navigate, Click (Load SPA), Wait, Fill, Click (Submit)
   await expect(panelPage.locator('[data-type="fill"]')).toBeVisible();
   await expect(panelPage.locator('[data-type="click"]')).toHaveCount(2);
-  await expect(panelPage.locator('[data-type="wait"]')).toBeVisible();
+  await expect(panelPage.locator('[data-type="wait"]').first()).toBeVisible();
 
   // Stop recording
   await panelPage.bringToFront();
@@ -39,7 +39,7 @@ test('records and replays dynamic SPA with delayed elements and synthetic events
   await page.bringToFront();
   await page.reload();
   
-  await panelPage.bringToFront();
+  // Play back (keep target tab 'page' active in window by not bringing panelPage to front)
   await panelPage.getByRole('button', { name: 'Play' }).click();
 
   // Wait for replay to finish. It should correctly wait 3s for the element and correctly trigger synthetic events.
