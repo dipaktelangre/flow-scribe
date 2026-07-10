@@ -39,7 +39,7 @@ test('records and replays dynamic SPA with delayed elements and synthetic events
   await page.bringToFront();
   await page.reload();
   
-  // Play back (keep target tab 'page' active in window by not bringing panelPage to front)
+  await panelPage.bringToFront();
   await panelPage.getByRole('button', { name: 'Play' }).click();
 
   // Wait for replay to finish. It should correctly wait 3s for the element and correctly trigger synthetic events.

@@ -76,17 +76,8 @@ chrome.runtime.onMessage.addListener((messageObj, sender, sendResponse) => {
 async function handleMessage(message: ExtensionMessage, sender: chrome.runtime.MessageSender) {
   switch (message.type) {
     case 'START_RECORDING': {
-      let tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-      let activeTab = tabs[0];
-
-      // Fallback for E2E tests where sidepanel runs as a tab page
-      if (activeTab?.url?.startsWith('chrome-extension://')) {
-        const allTabs = await chrome.tabs.query({});
-        const webTab = allTabs.find((t) => t.url && !t.url.startsWith('chrome-extension://'));
-        if (webTab) {
-          activeTab = webTab;
-        }
-      }
+      let tabs = await chrome.tabs.query({ currentWindow: true });
+      let activeTab = tabs.find((t) => t.url && !t.url.startsWith('chrome-extension://')) || tabs[0];
 
       const startUrl = activeTab?.url || '';
 
@@ -115,15 +106,17 @@ async function handleMessage(message: ExtensionMessage, sender: chrome.runtime.M
         },
       };
 
-      const initialStep: WorkflowStep = {
-        id: crypto.randomUUID(),
-        order: 1,
-        type: 'navigate',
-        intent: `Navigate to ${startUrl}`,
-        timestampOffsetMs: 0,
-        url: startUrl,
-      };
-      initialRecording.steps.push(initialStep);
+      if (startUrl && startUrl !== 'about:blank' && !startUrl.startsWith('chrome-extension://')) {
+        const initialStep: WorkflowStep = {
+          id: crypto.randomUUID(),
+          order: 1,
+          type: 'navigate',
+          intent: `Navigate to ${startUrl}`,
+          timestampOffsetMs: 0,
+          url: startUrl,
+        };
+        initialRecording.steps.push(initialStep);
+      }
 
       await chrome.storage.local.set({
         recordingState: 'recording',
@@ -386,17 +379,9 @@ async function handleMessage(message: ExtensionMessage, sender: chrome.runtime.M
         return { ok: false, reason: 'No steps to replay' };
       }
 
-      let tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-      let activeTab = tabs[0];
+      let tabs = await chrome.tabs.query({ currentWindow: true });
+      let activeTab = tabs.find((t) => t.url && !t.url.startsWith('chrome-extension://')) || tabs[0];
 
-      // Fallback for E2E tests where sidepanel runs as a tab page
-      if (activeTab?.url?.startsWith('chrome-extension://')) {
-        const allTabs = await chrome.tabs.query({});
-        const webTab = allTabs.find((t) => t.url && !t.url.startsWith('chrome-extension://'));
-        if (webTab) {
-          activeTab = webTab;
-        }
-      }
       if (!activeTab?.id) {
         return { ok: false, reason: 'No active tab found' };
       }

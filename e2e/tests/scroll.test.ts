@@ -40,7 +40,7 @@ test('records and replays scrolling of nested elements', async ({ context, exten
   await page.reload();
   await expect(page.locator('#scroll-result')).toHaveText(''); // Ensure reset
   
-  // Play back (keep target tab 'page' active in window by not bringing panelPage to front)
+  await panelPage.bringToFront();
   await panelPage.getByRole('button', { name: 'Play' }).click();
 
   // Wait for replay to finish

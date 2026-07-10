@@ -40,7 +40,7 @@ test('records and replays clicks inside nested iframes', async ({ context, exten
   const resetFrame = page.frameLocator('iframe[name="output-frame"]');
   await expect(resetFrame.locator('#result')).toHaveText(''); // Empty again
   
-  // Play back (keep target tab 'page' active in window by not bringing panelPage to front)
+  await panelPage.bringToFront();
   await panelPage.getByRole('button', { name: 'Play' }).click();
 
   // Wait for replay to finish

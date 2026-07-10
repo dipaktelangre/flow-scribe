@@ -44,7 +44,7 @@ test('records and replays sensitive field masking and select dropdown changes', 
   await page.reload();
   await expect(page.locator('#edge-result')).toHaveText(''); // Ensure reset
   
-  // Play back (keep target tab 'page' active in window by not bringing panelPage to front)
+  await panelPage.bringToFront();
   await panelPage.getByRole('button', { name: 'Play' }).click();
 
   // Wait for replay to finish

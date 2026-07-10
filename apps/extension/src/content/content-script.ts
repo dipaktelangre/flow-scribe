@@ -851,11 +851,19 @@ async function simulateAction(step: WorkflowStep): Promise<void> {
     case 'submit': {
       if (!element) return;
       if (element instanceof HTMLFormElement) {
-        element.submit();
+        if (typeof element.requestSubmit === 'function') {
+          element.requestSubmit();
+        } else {
+          element.submit();
+        }
       } else {
         const form = element.closest('form');
         if (form) {
-          form.submit();
+          if (typeof form.requestSubmit === 'function') {
+            form.requestSubmit();
+          } else {
+            form.submit();
+          }
         } else {
           element.click();
         }
