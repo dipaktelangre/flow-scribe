@@ -850,23 +850,15 @@ async function simulateAction(step: WorkflowStep): Promise<void> {
     }
     case 'submit': {
       if (!element) return;
-      if (element instanceof HTMLFormElement) {
-        if (typeof element.requestSubmit === 'function') {
-          element.requestSubmit();
-        } else {
-          element.submit();
+      const form = element instanceof HTMLFormElement ? element : element.closest('form');
+      if (form) {
+        const submitEvent = new SubmitEvent('submit', { bubbles: true, cancelable: true });
+        form.dispatchEvent(submitEvent);
+        if (!submitEvent.defaultPrevented) {
+          form.submit();
         }
       } else {
-        const form = element.closest('form');
-        if (form) {
-          if (typeof form.requestSubmit === 'function') {
-            form.requestSubmit();
-          } else {
-            form.submit();
-          }
-        } else {
-          element.click();
-        }
+        element.click();
       }
       break;
     }
