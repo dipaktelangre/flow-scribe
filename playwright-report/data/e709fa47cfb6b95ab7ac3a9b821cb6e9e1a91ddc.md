@@ -45,35 +45,28 @@ Call log:
 - button "Discard Recording":
   - img
 - main:
-  - text: Timeline · 5
+  - text: Timeline · 4
   - img
   - text: Replay Failed Step simulation failed
   - img
-  - text: ✓ navigate 0s
-  - paragraph
-  - button "Edit step":
-    - img
-  - button "Delete step":
-    - img
-  - img
-  - text: ✓ navigate +0.0s
+  - text: ✓ navigate +0.1s
   - paragraph: http://localhost:3000/pages/iframe-page
   - button "Edit step":
     - img
   - button "Delete step":
     - img
   - img
-  - text: ✓ wait +0.0s 2595
+  - text: ✓ wait +0.1s 2152
   - button "Edit step":
     - img
   - button "Delete step":
     - img
   - img
-  - text: fill ‹input› +2.6s
+  - text: fill ‹input› +2.2s
   - paragraph: "#demo-input"
   - text: Playwright Test
-  - button "Screenshot of step 4 Screenshot":
-    - img "Screenshot of step 4"
+  - button "Screenshot of step 3 Screenshot":
+    - img "Screenshot of step 3"
     - img
     - text: Screenshot
     - button "Download screenshot":
@@ -83,7 +76,7 @@ Call log:
   - button "Delete step":
     - img
   - img
-  - text: submit ‹form› +3.2s
+  - text: submit ‹form› +2.2s
   - paragraph: form:nth-child(3)
   - button "Edit step":
     - img
@@ -138,7 +131,7 @@ Call log:
   40 |   const resetFrame = page.frameLocator('iframe[name="output-frame"]');
   41 |   await expect(resetFrame.locator('#result')).toHaveText(''); // Empty again
   42 |   
-  43 |   // Play back (keep target tab 'page' active in window by not bringing panelPage to front)
+  43 |   await panelPage.bringToFront();
   44 |   await panelPage.getByRole('button', { name: 'Play' }).click();
   45 | 
   46 |   // Wait for replay to finish

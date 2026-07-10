@@ -878,6 +878,70 @@ async function simulateAction(step: WorkflowStep): Promise<void> {
   }
 }
 
+let postMessagePromiseResolver: ((value: any) => void) | null = null;
+
+window.addEventListener('message', (event) => {
+  if (!event.data) return;
+
+  if (event.data.type === 'FORWARD_EXECUTE_STEP') {
+    const { step } = event.data;
+    simulateAction(step)
+      .then(() => {
+        event.source?.postMessage({ type: 'FORWARD_EXECUTE_STEP_RESPONSE', ok: true }, { targetOrigin: '*' });
+      })
+      .catch((err) => {
+        // If this iframe also contains subframes, try forwarding recursively
+        const subIframes = Array.from(document.querySelectorAll('iframe'));
+        if (subIframes.length > 0) {
+          forwardToIframes(step)
+            .then((res) => {
+              event.source?.postMessage({ type: 'FORWARD_EXECUTE_STEP_RESPONSE', ...res }, { targetOrigin: '*' });
+            });
+        } else {
+          event.source?.postMessage({ type: 'FORWARD_EXECUTE_STEP_RESPONSE', ok: false, error: err.message }, { targetOrigin: '*' });
+        }
+      });
+  } else if (event.data.type === 'FORWARD_EXECUTE_STEP_RESPONSE') {
+    if (event.data.ok) {
+      if (postMessagePromiseResolver) {
+        postMessagePromiseResolver({ ok: true });
+        postMessagePromiseResolver = null;
+      }
+    }
+  }
+});
+
+async function forwardToIframes(step: any): Promise<{ ok: boolean; error?: string }> {
+  return new Promise((resolve) => {
+    let resolved = false;
+
+    postMessagePromiseResolver = (val) => {
+      resolved = true;
+      resolve(val);
+    };
+
+    // Timeout after 5 seconds
+    const timeoutId = setTimeout(() => {
+      if (!resolved) {
+        resolved = true;
+        resolve({ ok: false, error: 'Replay timed out in subframes' });
+      }
+    }, 5000);
+
+    const iframes = Array.from(document.querySelectorAll('iframe'));
+    if (iframes.length === 0) {
+      resolve({ ok: false, error: 'No subframes found to forward action' });
+      return;
+    }
+
+    for (const iframe of iframes) {
+      if (iframe.contentWindow) {
+        iframe.contentWindow.postMessage({ type: 'FORWARD_EXECUTE_STEP', step }, '*');
+      }
+    }
+  });
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'TOGGLE_TARGET_PICKER') {
     if (message.payload?.active) {
@@ -886,12 +950,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       disableTargetPicker();
     }
   } else if (message.type === 'EXECUTE_STEP_ON_TAB') {
-    simulateAction(message.payload.step)
+    const step = message.payload.step;
+    simulateAction(step)
       .then(() => {
         sendResponse({ ok: true });
       })
       .catch((err) => {
-        sendResponse({ ok: false, error: err.message || 'Unknown execution error' });
+        // If we are in the main frame, and the action failed/needs target inside an iframe:
+        if (window.self === window.top && step.target?.inIframe) {
+          forwardToIframes(step)
+            .then((res) => sendResponse(res))
+            .catch((e) => sendResponse({ ok: false, error: e.message || 'Iframe forward error' }));
+        } else {
+          sendResponse({ ok: false, error: err.message || 'Unknown execution error' });
+        }
       });
     return true; // Keep response channel open async
   }

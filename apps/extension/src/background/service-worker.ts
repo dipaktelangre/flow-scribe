@@ -76,7 +76,7 @@ chrome.runtime.onMessage.addListener((messageObj, sender, sendResponse) => {
 async function handleMessage(message: ExtensionMessage, sender: chrome.runtime.MessageSender) {
   switch (message.type) {
     case 'START_RECORDING': {
-      let tabs = await chrome.tabs.query({ currentWindow: true });
+      let tabs = await chrome.tabs.query({});
       let activeTab = tabs.find((t) => t.url && !t.url.startsWith('chrome-extension://')) || tabs[0];
 
       const startUrl = activeTab?.url || '';
@@ -379,7 +379,7 @@ async function handleMessage(message: ExtensionMessage, sender: chrome.runtime.M
         return { ok: false, reason: 'No steps to replay' };
       }
 
-      let tabs = await chrome.tabs.query({ currentWindow: true });
+      let tabs = await chrome.tabs.query({});
       let activeTab = tabs.find((t) => t.url && !t.url.startsWith('chrome-extension://')) || tabs[0];
 
       if (!activeTab?.id) {
@@ -696,9 +696,8 @@ async function runNextReplayStep(tabId: number): Promise<void> {
       // Run next step
       setTimeout(() => runNextReplayStep(tabId), 500);
     } else {
-      // Send execution message to content script (specifically target the iframe if recorded)
-      const options = step.frameId !== undefined ? { frameId: step.frameId } : {};
-      chrome.tabs.sendMessage(tabId, { type: 'EXECUTE_STEP_ON_TAB', payload: { step } }, options, async (response) => {
+      // Send execution message to main frame content script, which will forward to subframes if needed
+      chrome.tabs.sendMessage(tabId, { type: 'EXECUTE_STEP_ON_TAB', payload: { step } }, async (response) => {
         // Reload storage context in case state changed (e.g. paused/stopped while waiting)
         const currentData = await chrome.storage.local.get(['replayState']);
         const currentReplay = currentData.replayState as ReplayState | undefined;
