@@ -14,16 +14,108 @@
 ```
 Error: expect(locator).toBeVisible() failed
 
-Locator: locator('[data-type="wait"]')
+Locator: locator('text=Replay: SUCCESS')
 Expected: visible
-Error: strict mode violation: locator('[data-type="wait"]') resolved to 2 elements:
-    1) <div data-type="wait" data-active-step="false">…</div> aka locator('div').filter({ hasText: 'wait+0.0s2063' }).nth(4)
-    2) <div data-type="wait" data-active-step="false">…</div> aka locator('div').filter({ hasText: 'wait+2.1s3870' }).nth(4)
+Timeout: 15000ms
+Error: element(s) not found
 
 Call log:
-  - Expect "toBeVisible" with timeout 5000ms
-  - waiting for locator('[data-type="wait"]')
+  - Expect "toBeVisible" with timeout 15000ms
+  - waiting for locator('text=Replay: SUCCESS')
 
+```
+
+```yaml
+- banner:
+  - text: FS
+  - heading "FlowScribe" [level=1]
+  - text: IDLE
+  - button "Recording Library":
+    - img
+- button "Start Recording" [disabled]
+- paragraph: "Replay: PLAYING"
+- button "Pause Replay":
+  - img
+- button "Stop Replay":
+  - img
+- button "Go to Dashboard / Close Recording" [disabled]:
+  - img
+- button "Save Recording" [disabled]:
+  - img
+- button "Export Code" [disabled]:
+  - img
+- button "Discard Recording" [disabled]:
+  - img
+- main:
+  - text: Timeline · 7 Replaying step 7 of 7...
+  - img
+  - text: ✓ navigate 0s
+  - paragraph
+  - button "Edit step":
+    - img
+  - button "Delete step":
+    - img
+  - img
+  - text: ✓ navigate +0.0s
+  - paragraph: http://localhost:3000/pages/dynamic-spa
+  - button "Edit step":
+    - img
+  - button "Delete step":
+    - img
+  - img
+  - text: ✓ wait +0.0s 2061
+  - button "Edit step":
+    - img
+  - button "Delete step":
+    - img
+  - img
+  - text: ✓ click ‹button› +2.1s
+  - paragraph: role=button[name="Load Async Content"]
+  - button "Screenshot of step 4 Screenshot":
+    - img "Screenshot of step 4"
+    - img
+    - text: Screenshot
+    - button "Download screenshot":
+      - img
+  - button "Edit step":
+    - img
+  - button "Delete step":
+    - img
+  - img
+  - text: ✓ wait +2.1s 4004
+  - button "Edit step":
+    - img
+  - button "Delete step":
+    - img
+  - img
+  - text: fill ‹input› +6.1s
+  - paragraph: "#spa-input"
+  - text: Test SPA Input
+  - button "Screenshot of step 6 Screenshot":
+    - img "Screenshot of step 6"
+    - img
+    - text: Screenshot
+    - button "Download screenshot":
+      - img
+  - button "Edit step":
+    - img
+  - button "Delete step":
+    - img
+  - img
+  - text: click ‹button› +6.2s
+  - paragraph: role=button[name="Submit SPA"]
+  - button "Screenshot of step 7 Screenshot":
+    - img "Screenshot of step 7"
+    - img
+    - text: Screenshot
+    - button "Download screenshot":
+      - img
+  - button "Edit step":
+    - img
+  - button "Delete step":
+    - img
+- contentinfo:
+  - paragraph: FlowScribe v1.0
 ```
 
 # Test source
@@ -60,8 +152,7 @@ Call log:
   29 |   // Navigate, Click (Load SPA), Wait, Fill, Click (Submit)
   30 |   await expect(panelPage.locator('[data-type="fill"]')).toBeVisible();
   31 |   await expect(panelPage.locator('[data-type="click"]')).toHaveCount(2);
-> 32 |   await expect(panelPage.locator('[data-type="wait"]')).toBeVisible();
-     |                                                         ^ Error: expect(locator).toBeVisible() failed
+  32 |   await expect(panelPage.locator('[data-type="wait"]').first()).toBeVisible();
   33 | 
   34 |   // Stop recording
   35 |   await panelPage.bringToFront();
@@ -71,11 +162,12 @@ Call log:
   39 |   await page.bringToFront();
   40 |   await page.reload();
   41 |   
-  42 |   await panelPage.bringToFront();
+  42 |   // Play back (keep target tab 'page' active in window by not bringing panelPage to front)
   43 |   await panelPage.getByRole('button', { name: 'Play' }).click();
   44 | 
   45 |   // Wait for replay to finish. It should correctly wait 3s for the element and correctly trigger synthetic events.
-  46 |   await expect(panelPage.locator('text=Replay: SUCCESS')).toBeVisible({ timeout: 15000 });
+> 46 |   await expect(panelPage.locator('text=Replay: SUCCESS')).toBeVisible({ timeout: 15000 });
+     |                                                           ^ Error: expect(locator).toBeVisible() failed
   47 | 
   48 |   await page.bringToFront();
   49 |   await expect(page.locator('#spa-result')).toHaveText('Success: Test SPA Input');

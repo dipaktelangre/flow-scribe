@@ -63,7 +63,7 @@ Call log:
   - button "Delete step":
     - img
   - img
-  - text: ✓ wait +0.0s 2061
+  - text: ✓ wait +0.0s 2062
   - button "Edit step":
     - img
   - button "Delete step":
@@ -82,13 +82,13 @@ Call log:
   - button "Delete step":
     - img
   - img
-  - text: ✓ wait +2.1s 4004
+  - text: ✓ wait +2.1s 3852
   - button "Edit step":
     - img
   - button "Delete step":
     - img
   - img
-  - text: fill ‹input› +6.1s
+  - text: fill ‹input› +5.9s
   - paragraph: "#spa-input"
   - text: Test SPA Input
   - button "Screenshot of step 6 Screenshot":
@@ -104,12 +104,6 @@ Call log:
   - img
   - text: click ‹button› +6.2s
   - paragraph: role=button[name="Submit SPA"]
-  - button "Screenshot of step 7 Screenshot":
-    - img "Screenshot of step 7"
-    - img
-    - text: Screenshot
-    - button "Download screenshot":
-      - img
   - button "Edit step":
     - img
   - button "Delete step":

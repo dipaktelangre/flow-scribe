@@ -76,8 +76,18 @@ chrome.runtime.onMessage.addListener((messageObj, sender, sendResponse) => {
 async function handleMessage(message: ExtensionMessage, sender: chrome.runtime.MessageSender) {
   switch (message.type) {
     case 'START_RECORDING': {
-      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-      const activeTab = tabs[0];
+      let tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+      let activeTab = tabs[0];
+
+      // Fallback for E2E tests where sidepanel runs as a tab page
+      if (activeTab?.url?.startsWith('chrome-extension://')) {
+        const allTabs = await chrome.tabs.query({});
+        const webTab = allTabs.find((t) => t.url && !t.url.startsWith('chrome-extension://'));
+        if (webTab) {
+          activeTab = webTab;
+        }
+      }
+
       const startUrl = activeTab?.url || '';
 
       const name = message.payload?.name || `Recording - ${new Date().toLocaleString()}`;
@@ -376,8 +386,17 @@ async function handleMessage(message: ExtensionMessage, sender: chrome.runtime.M
         return { ok: false, reason: 'No steps to replay' };
       }
 
-      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-      const activeTab = tabs[0];
+      let tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+      let activeTab = tabs[0];
+
+      // Fallback for E2E tests where sidepanel runs as a tab page
+      if (activeTab?.url?.startsWith('chrome-extension://')) {
+        const allTabs = await chrome.tabs.query({});
+        const webTab = allTabs.find((t) => t.url && !t.url.startsWith('chrome-extension://'));
+        if (webTab) {
+          activeTab = webTab;
+        }
+      }
       if (!activeTab?.id) {
         return { ok: false, reason: 'No active tab found' };
       }
