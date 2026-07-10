@@ -887,7 +887,8 @@ window.addEventListener('message', (event) => {
     const { step } = event.data;
     simulateAction(step)
       .then(() => {
-        event.source?.postMessage({ type: 'FORWARD_EXECUTE_STEP_RESPONSE', ok: true }, { targetOrigin: '*' });
+        // Cast event.source to any since MessageEventSource can be MessagePort/ServiceWorker, but in window message listener it is WindowProxy taking targetOrigin.
+        (event.source as any)?.postMessage({ type: 'FORWARD_EXECUTE_STEP_RESPONSE', ok: true }, '*');
       })
       .catch((err) => {
         // If this iframe also contains subframes, try forwarding recursively
@@ -895,10 +896,12 @@ window.addEventListener('message', (event) => {
         if (subIframes.length > 0) {
           forwardToIframes(step)
             .then((res) => {
-              event.source?.postMessage({ type: 'FORWARD_EXECUTE_STEP_RESPONSE', ...res }, { targetOrigin: '*' });
+              // Cast event.source to any since MessageEventSource can be MessagePort/ServiceWorker, but in window message listener it is WindowProxy taking targetOrigin.
+              (event.source as any)?.postMessage({ type: 'FORWARD_EXECUTE_STEP_RESPONSE', ...res }, '*');
             });
         } else {
-          event.source?.postMessage({ type: 'FORWARD_EXECUTE_STEP_RESPONSE', ok: false, error: err.message }, { targetOrigin: '*' });
+          // Cast event.source to any since MessageEventSource can be MessagePort/ServiceWorker, but in window message listener it is WindowProxy taking targetOrigin.
+          (event.source as any)?.postMessage({ type: 'FORWARD_EXECUTE_STEP_RESPONSE', ok: false, error: err.message }, '*');
         }
       });
   } else if (event.data.type === 'FORWARD_EXECUTE_STEP_RESPONSE') {

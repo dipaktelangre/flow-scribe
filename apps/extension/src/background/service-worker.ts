@@ -698,6 +698,8 @@ async function runNextReplayStep(tabId: number): Promise<void> {
     } else {
       // Send execution message to main frame content script, which will forward to subframes if needed
       chrome.tabs.sendMessage(tabId, { type: 'EXECUTE_STEP_ON_TAB', payload: { step } }, async (response) => {
+        const lastError = chrome.runtime.lastError;
+
         // Reload storage context in case state changed (e.g. paused/stopped while waiting)
         const currentData = await chrome.storage.local.get(['replayState']);
         const currentReplay = currentData.replayState as ReplayState | undefined;
@@ -705,9 +707,9 @@ async function runNextReplayStep(tabId: number): Promise<void> {
           return;
         }
 
-        if (chrome.runtime.lastError) {
+        if (lastError) {
           currentReplay.status = 'failure';
-          currentReplay.error = `Content script connection failed. Make sure the page is loaded.`;
+          currentReplay.error = `Content script connection failed: ${lastError.message}`;
           currentReplay.stepStatuses[step.id] = 'failure';
           await chrome.storage.local.set({ replayState: currentReplay });
           activeReplayTabId = null;
