@@ -171,18 +171,20 @@ describe('Codegen package tests', () => {
     expect(code).toContain("await page.goto('https://example.com/login');");
 
     // Assert text input step
-    expect(code).toContain("await page.locator('#email').fill('testuser@example.com');");
+    expect(code).toContain("const step2Locator = page.locator('#email');");
+    expect(code).toContain("await step2Locator.fill('testuser@example.com');");
 
     // Assert sensitive mask maps to environment variables
-    expect(code).toContain("await page.locator('#pass').fill(process.env.FLOWSCRIBE_SECRET_1 || '••••••••');");
+    expect(code).toContain("const step3Locator = page.locator('#pass');");
+    expect(code).toContain("await step3Locator.fill(process.env.FLOWSCRIBE_SECRET_1 || '••••••••');");
 
-    // Assert locator fallback mapping inside comments
-    expect(code).toContain("// - page.locator('button[type=\"submit\"]')");
-    // Assert Playwright-specific role locator generator
-    expect(code).toContain("await page.getByRole('button', { name: 'Log In' }).click();");
+    // Assert Playwright-specific role locator generator with native .or() chaining
+    expect(code).toContain("const step4Locator = page.getByRole('button', { name: 'Log In', exact: true })\n    .or(page.locator('button[type=\"submit\"]'));");
+    expect(code).toContain("await step4Locator.click();");
 
-    // Assert scroll step
-    expect(code).toContain("await page.evaluate(() => window.scrollTo(0, 450));");
+    // Assert scroll step is suppressed
+    expect(code).not.toContain("window.scrollTo");
+    expect(code).toContain("SCROLL (suppressed, Playwright auto-scrolls to elements)");
 
     // Assert keyboard press step
     expect(code).toContain("await page.keyboard.press('Escape');");
@@ -192,11 +194,15 @@ describe('Codegen package tests', () => {
     const code = generatePlaywright(mockRecording);
 
     // Text extraction target assertions
-    expect(code).toContain("const user_profileText = await page.locator('#profile-name').textContent();");
+    expect(code).toContain("const user_profileLocator = page.locator('#profile-name');");
+    expect(code).toContain("await expect(user_profileLocator).toBeVisible({ timeout: 15000 });");
+    expect(code).toContain("const user_profileText = await user_profileLocator.textContent();");
     expect(code).toContain("expect(user_profileText).toBeDefined();");
 
     // Table extraction target assertions
-    expect(code).toContain("const invoice_listRows = page.locator('table#invoices').locator('tr');");
+    expect(code).toContain("const invoice_listLocator = page.locator('table#invoices');");
+    expect(code).toContain("await expect(invoice_listLocator).toBeVisible({ timeout: 15000 });");
+    expect(code).toContain("const invoice_listRows = invoice_listLocator.locator('tr');");
     expect(code).toContain("const invoice_listData = await invoice_listRows.evaluateAll(");
     expect(code).toContain("console.log('Extracted table:', invoice_listData);");
   });

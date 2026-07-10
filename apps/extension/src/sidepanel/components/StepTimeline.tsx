@@ -2,7 +2,7 @@ import React from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../background/db';
 import { WorkflowStep } from 'workflow-schema';
-import { NavigateIcon, TargetIcon, PlayIcon, DeleteIcon } from './icons';
+import { NavigateIcon, TargetIcon, PlayIcon, DeleteIcon, CheckIcon, CloseIcon } from './icons';
 import StepCard from './StepCard';
 
 /**
@@ -15,6 +15,14 @@ interface StepTimelineProps {
   extractionTargetCount: number;
   /** Number of sensitive fields masked in the recording. */
   sensitiveFieldsMasked: number;
+  /** Current replay state metadata. */
+  replayState?: {
+    status: 'idle' | 'playing' | 'paused' | 'success' | 'failure';
+    currentStepIndex: number;
+    currentStepId: string | null;
+    error?: string;
+    stepStatuses: Record<string, 'pending' | 'success' | 'failure'>;
+  };
   /** Called when a step is deleted. */
   onDeleteStep: (stepId: string) => void;
   /** Called when a step is edited. */
@@ -31,12 +39,33 @@ export default function StepTimeline({
   steps,
   extractionTargetCount,
   sensitiveFieldsMasked,
+  replayState,
   onDeleteStep,
   onEditStep,
   onLoadRecording,
 }: StepTimelineProps) {
   // Query saved recordings and suites for display when in idle/ready state
   const recordings = useLiveQuery(() => db.recordings.toArray()) || [];
+
+  const containerRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!containerRef.current) return;
+
+    if (replayState && replayState.status !== 'idle' && replayState.currentStepId) {
+      // Find the active step card wrapper and scroll to it
+      const activeEl = containerRef.current.querySelector('[data-active-step="true"]');
+      if (activeEl) {
+        activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    } else {
+      // Auto-scroll to the bottom as new steps are added during recording
+      containerRef.current.scrollTo({
+        top: containerRef.current.scrollHeight,
+        behavior: 'smooth',
+      });
+    }
+  }, [steps.length, replayState?.currentStepId, replayState?.status]);
 
   const handleDeleteRecording = async (workflowId: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -134,11 +163,70 @@ export default function StepTimeline({
         </div>
       </div>
 
+      {/* Replay Status Banner */}
+      {replayState && replayState.status !== 'idle' && (
+        <div className="px-3 py-1 flex-shrink-0">
+          {replayState.status === 'playing' && (
+            <div className="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-indigo-950/30 border border-indigo-500/20 text-[10px] text-indigo-300">
+              <span className="flex items-center space-x-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-ping" />
+                <span>Replaying step {replayState.currentStepIndex + 1} of {steps.length}...</span>
+              </span>
+            </div>
+          )}
+          {replayState.status === 'paused' && (
+            <div className="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-yellow-950/30 border border-yellow-500/20 text-[10px] text-yellow-300">
+              <span>Replay Paused · Step {replayState.currentStepIndex + 1} of {steps.length}</span>
+            </div>
+          )}
+          {replayState.status === 'success' && (
+            <div className="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-emerald-950/30 border border-emerald-500/20 text-[10px] text-emerald-400 animate-fade-in">
+              <span className="flex items-center space-x-1.5">
+                <CheckIcon size={12} className="text-emerald-400" />
+                <span>Replay completed successfully!</span>
+              </span>
+            </div>
+          )}
+          {replayState.status === 'failure' && (
+            <div className="flex flex-col px-2.5 py-1.5 rounded-md bg-red-950/30 border border-red-500/20 text-[10px] text-red-400 space-y-0.5 animate-fade-in">
+              <span className="flex items-center space-x-1.5 font-semibold">
+                <CloseIcon size={12} className="text-red-400 flex-shrink-0" />
+                <span>Replay Failed</span>
+              </span>
+              <span className="text-[9px] text-red-300/80 leading-normal pl-3.5">
+                {replayState.error || 'An error occurred during replay.'}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Step list — scrollable via flex overflow, no extra max-h */}
-      <div className="flex-1 overflow-y-auto px-2 pb-2 space-y-1.5">
-        {steps.map((step) => (
-          <StepCard key={step.id} step={step} onDelete={onDeleteStep} onEdit={onEditStep} />
-        ))}
+      <div ref={containerRef} className="flex-1 overflow-y-auto px-2 pb-2 space-y-1.5">
+        {steps.map((step) => {
+          const isCurrent = replayState?.currentStepId === step.id;
+          const isPlaying = replayState?.status === 'playing';
+          const isPaused = replayState?.status === 'paused';
+          let executionStatus: 'idle' | 'executing' | 'paused' | 'success' | 'failure' = 'idle';
+
+          if (isCurrent) {
+            executionStatus = isPlaying ? 'executing' : isPaused ? 'paused' : 'idle';
+          } else {
+            const status = replayState?.stepStatuses?.[step.id];
+            executionStatus = (status === 'pending' || !status) ? 'idle' : status;
+          }
+
+          return (
+            <div key={step.id} data-active-step={isCurrent}>
+              <StepCard
+                step={step}
+                executionStatus={executionStatus}
+                onDelete={onDeleteStep}
+                onEdit={onEditStep}
+              />
+            </div>
+          );
+        })}
       </div>
     </div>
   );

@@ -72,6 +72,7 @@ export const workflowStepSchema = z.object({
   key: z.string().optional(),
   screenshotRef: z.string().optional(),
   networkRequestIds: z.array(z.string()).optional(),
+  frameId: z.number().optional(),
 });
 
 /**

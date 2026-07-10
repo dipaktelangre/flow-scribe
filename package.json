@@ -8,14 +8,17 @@
     "lint": "eslint . --ext .ts,.tsx",
     "typecheck": "npx pnpm -r exec tsc --noEmit",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "build": "npx pnpm -r run build"
   },
   "devDependencies": {
-    "typescript": "^5.4.5",
-    "eslint": "^8.57.0",
-    "@typescript-eslint/parser": "^7.1.0",
+    "@playwright/test": "^1.61.1",
     "@typescript-eslint/eslint-plugin": "^7.1.0",
+    "@typescript-eslint/parser": "^7.1.0",
+    "eslint": "^8.57.0",
     "prettier": "^3.2.5",
+    "serve": "^14.2.6",
+    "typescript": "^5.4.5",
     "vitest": "^1.6.0"
   }
 }

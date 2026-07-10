@@ -1,5 +1,5 @@
 import { WorkflowStep, ElementMetadata, SelectorCandidate, isSensitiveField } from 'workflow-schema';
-import { buildSelectorCandidates, getAccessibleName } from 'selector-engine';
+import { buildSelectorCandidates, getAccessibleName, findTargetElement } from 'selector-engine';
 import { AddStepMessage } from '../types/messaging';
 import { showAnnotationUI } from './picker-ui';
 
@@ -265,7 +265,8 @@ function handleKeyDown(event: KeyboardEvent) {
   }
 
   const hasModifiers = modifiers.length > 0;
-  const isSpecialKey = ['Enter', 'Escape', 'Tab'].includes(keyName);
+  // Capture Tab navigation and Escape
+  const isSpecialKey = ['Enter', 'Escape', 'Tab', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(keyName);
 
   if (hasModifiers || isSpecialKey) {
     flushActiveInput();
@@ -302,6 +303,23 @@ function handleClick(event: MouseEvent) {
 
   sendStep({
     type: 'click',
+    target: getElementMetadata(interactiveElement),
+    url: window.location.href,
+  });
+}
+
+/**
+ * Handle double clicks.
+ */
+function handleDoubleClick(event: MouseEvent) {
+  flushActiveInput();
+
+  const target = getDeepEventTarget(event);
+  const interactiveElement = findInteractiveParent(target);
+  if (!interactiveElement) return;
+
+  sendStep({
+    type: 'dblclick',
     target: getElementMetadata(interactiveElement),
     url: window.location.href,
   });
@@ -354,9 +372,9 @@ function handleSubmit(event: SubmitEvent) {
 }
 
 /**
- * Handle blur events to immediately flush input buffer.
+ * Handle focus out events to immediately flush input buffer, more reliable than blur.
  */
-function handleBlur(event: FocusEvent) {
+function handleFocusOut(event: FocusEvent) {
   const target = getDeepEventTarget(event);
   if (activeInputElement === target) {
     flushActiveInput();
@@ -416,10 +434,11 @@ function startListening() {
   isListening = true;
 
   window.addEventListener('click', handleClick, true);
+  window.addEventListener('dblclick', handleDoubleClick, true);
   window.addEventListener('input', handleInput, true);
   window.addEventListener('change', handleChange, true);
   window.addEventListener('submit', handleSubmit, true);
-  window.addEventListener('blur', handleBlur, true);
+  window.addEventListener('focusout', handleFocusOut, true);
   window.addEventListener('keydown', handleKeyDown, true);
   window.addEventListener('scroll', handleScroll, true);
   window.addEventListener('beforeunload', handleBeforeUnload);
@@ -435,10 +454,11 @@ function stopListening() {
   isListening = false;
 
   window.removeEventListener('click', handleClick, true);
+  window.removeEventListener('dblclick', handleDoubleClick, true);
   window.removeEventListener('input', handleInput, true);
   window.removeEventListener('change', handleChange, true);
   window.removeEventListener('submit', handleSubmit, true);
-  window.removeEventListener('blur', handleBlur, true);
+  window.removeEventListener('focusout', handleFocusOut, true);
   window.removeEventListener('keydown', handleKeyDown, true);
   window.removeEventListener('scroll', handleScroll, true);
   window.removeEventListener('beforeunload', handleBeforeUnload);
@@ -591,13 +611,276 @@ function disableTargetPicker() {
   hoveredElement = null;
 }
 
-chrome.runtime.onMessage.addListener((message) => {
+
+
+/**
+ * Render a visual highlight overlay on the element.
+ */
+function highlightReplayElement(element: HTMLElement): Promise<void> {
+  return new Promise((resolve) => {
+    const rect = element.getBoundingClientRect();
+    const highlight = document.createElement('div');
+    highlight.id = 'flowscribe-replay-highlight';
+    highlight.style.position = 'fixed';
+    highlight.style.pointerEvents = 'none';
+    highlight.style.border = '3px solid #10b981';
+    highlight.style.boxShadow = '0 0 15px #10b981, inset 0 0 15px #10b981';
+    highlight.style.backgroundColor = 'rgba(16, 185, 129, 0.1)';
+    highlight.style.borderRadius = '6px';
+    highlight.style.zIndex = '9999999';
+    highlight.style.left = `${rect.left + window.scrollX}px`;
+    highlight.style.top = `${rect.top + window.scrollY}px`;
+    highlight.style.width = `${rect.width}px`;
+    highlight.style.height = `${rect.height}px`;
+    highlight.style.transition = 'all 0.3s ease';
+
+    document.body.appendChild(highlight);
+
+    setTimeout(() => {
+      highlight.style.opacity = '0';
+      setTimeout(() => {
+        highlight.remove();
+      }, 300);
+    }, 500);
+
+    // Resolve after highlight starts to keep execution responsive
+    setTimeout(resolve, 300);
+  });
+}
+
+/**
+ * Simulates a single action on the target element or document.
+ */
+async function simulateAction(step: WorkflowStep): Promise<void> {
+  if (step.type === 'navigate') {
+    // Navigation is handled at background level
+    return;
+  }
+
+  // Determine target element with retry polling
+  let element: HTMLElement | null = null;
+  const needsTarget = !['scroll', 'wait'].includes(step.type);
+  
+  if (step.target?.selectors && needsTarget) {
+    const maxRetries = 25; // 25 * 200ms = 5000ms
+    for (let i = 0; i < maxRetries; i++) {
+      element = findTargetElement(step.target.selectors);
+      if (element) break;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+  }
+
+  // For keyboard events, fall back to the currently active element or document body
+  // This handles cases where the keyboard target was the page itself (e.g., pressing Enter on a search)
+  if (!element && step.type === 'keyboard') {
+    element = (document.activeElement as HTMLElement) || document.body;
+  }
+
+  if (!element && needsTarget) {
+    throw new Error(`Target element not found for action ${step.type}`);
+  }
+
+  if (element) {
+    element.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+    // Small delay to allow scroll animation to complete
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    
+    // Simulate mouse movement over the element to trigger visibility/hover states
+    const rect = element.getBoundingClientRect();
+    const clientX = rect.left + rect.width / 2;
+    const clientY = rect.top + rect.height / 2;
+    element.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, clientX, clientY }));
+    element.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, cancelable: true, clientX, clientY }));
+    
+    await highlightReplayElement(element);
+  }
+
+  switch (step.type) {
+    case 'click': {
+      if (!element) return;
+      element.focus();
+      const rect = element.getBoundingClientRect();
+      const clickX = rect.left + rect.width / 2;
+      const clickY = rect.top + rect.height / 2;
+      element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: clickX, clientY: clickY }));
+      element.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, clientX: clickX, clientY: clickY }));
+      element.click();
+      break;
+    }
+    case 'dblclick': {
+      if (!element) return;
+      element.focus();
+      element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      element.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
+      element.click();
+      element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      element.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
+      element.click();
+      element.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+      break;
+    }
+    case 'fill': {
+      if (!element) return;
+      element.focus();
+      // Small delay after focus to let focus handlers settle
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      
+      const targetInput = element as HTMLInputElement | HTMLTextAreaElement;
+      const val = step.value || '';
+      
+      // Use native prototype setter to bypass framework overrides (React, Vue, Angular).
+      // Direct `.value = x` is silently ignored by React's synthetic event system.
+      const nativeSetter = element instanceof HTMLTextAreaElement
+        ? Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set
+        : Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+      
+      if (nativeSetter) {
+        nativeSetter.call(targetInput, val);
+      } else {
+        // Fallback if native setter unavailable
+        targetInput.value = val;
+      }
+      
+      // Dispatch input event with proper InputEvent type for maximum compatibility
+      element.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: val }));
+      element.dispatchEvent(new Event('change', { bubbles: true }));
+      
+      // Dispatch key events to trigger autocomplete frameworks (like Google Search, React, etc.)
+      if (val.length > 0) {
+        const lastChar = val[val.length - 1];
+        element.dispatchEvent(new KeyboardEvent('keydown', { key: lastChar, bubbles: true }));
+        element.dispatchEvent(new KeyboardEvent('keypress', { key: lastChar, bubbles: true }));
+        element.dispatchEvent(new KeyboardEvent('keyup', { key: lastChar, bubbles: true }));
+      }
+      
+      // NOTE: We specifically DO NOT call element.blur() here. 
+      // Blurring the input immediately causes autocomplete dropdowns to disappear,
+      // which breaks subsequent click steps on the dropdown items.
+      break;
+    }
+    case 'select': {
+      if (!element) return;
+      element.focus();
+      (element as HTMLSelectElement).value = step.value || '';
+      element.dispatchEvent(new Event('change', { bubbles: true }));
+      element.blur();
+      break;
+    }
+    case 'scroll': {
+      if (step.scroll) {
+        const containerPath = step.scroll.containerPath;
+        // 'window' or empty means scroll the main window
+        if (!containerPath || containerPath === 'window') {
+          window.scrollTo({ top: step.scroll.toY, behavior: 'smooth' });
+        } else {
+          let container: Element | null = null;
+          try {
+            container = document.querySelector(containerPath);
+          } catch (e) {
+            console.warn('Invalid scroll container path, falling back to window:', containerPath);
+          }
+          if (container) {
+            container.scrollTo({ top: step.scroll.toY, behavior: 'smooth' });
+          } else {
+            // Fallback: scroll window if container not found
+            window.scrollTo({ top: step.scroll.toY, behavior: 'smooth' });
+          }
+        }
+      } else if (element) {
+        element.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+      }
+      // Wait for smooth scroll animation to complete
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      break;
+    }
+    case 'keyboard': {
+      // element is guaranteed non-null here (we fell back to activeElement/body above)
+      const keyTarget = element || document.body;
+      keyTarget.focus();
+      const keys = (step.key || '').split('+');
+      const key = keys[keys.length - 1];
+      const ctrlKey = keys.includes('Control');
+      const altKey = keys.includes('Alt');
+      const shiftKey = keys.includes('Shift');
+      const metaKey = keys.includes('Meta');
+
+      // Dispatch the key events (for any JS listeners on the page)
+      keyTarget.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey, altKey, shiftKey, metaKey, bubbles: true }));
+      keyTarget.dispatchEvent(new KeyboardEvent('keypress', { key, ctrlKey, altKey, shiftKey, metaKey, bubbles: true }));
+      keyTarget.dispatchEvent(new KeyboardEvent('keyup', { key, ctrlKey, altKey, shiftKey, metaKey, bubbles: true }));
+
+      // Synthetic keyboard events are "untrusted" — the browser will NOT perform
+      // default actions (Tab focus movement, Enter submit) for them. 
+      // We must manually replicate those behaviors.
+      if (key === 'Tab') {
+        // Programmatically move focus to the next/previous focusable element
+        const focusableSelector = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+        const allFocusable = Array.from(document.querySelectorAll(focusableSelector)) as HTMLElement[];
+        const currentIdx = allFocusable.indexOf(keyTarget);
+        if (currentIdx !== -1) {
+          const nextIdx = shiftKey
+            ? (currentIdx - 1 + allFocusable.length) % allFocusable.length
+            : (currentIdx + 1) % allFocusable.length;
+          const nextEl = allFocusable[nextIdx];
+          if (nextEl) {
+            // Blur current, focus next — replicating native Tab behavior
+            keyTarget.blur();
+            nextEl.focus();
+          }
+        }
+      } else if (key === 'Enter' && !ctrlKey && !altKey && !metaKey) {
+        // Enter submits the nearest form if the target is an input inside a form
+        if (keyTarget instanceof HTMLInputElement) {
+          const form = keyTarget.closest('form');
+          if (form) {
+            form.requestSubmit();
+          }
+        }
+        // Enter on a button/link triggers click
+        if (keyTarget instanceof HTMLButtonElement || keyTarget instanceof HTMLAnchorElement) {
+          keyTarget.click();
+        }
+      }
+      break;
+    }
+    case 'submit': {
+      if (!element) return;
+      if (element instanceof HTMLFormElement) {
+        element.submit();
+      } else {
+        const form = element.closest('form');
+        if (form) {
+          form.submit();
+        } else {
+          element.click();
+        }
+      }
+      break;
+    }
+    case 'wait': {
+      const ms = step.value ? parseInt(step.value, 10) : 1000;
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      break;
+    }
+  }
+}
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'TOGGLE_TARGET_PICKER') {
     if (message.payload?.active) {
       enableTargetPicker();
     } else {
       disableTargetPicker();
     }
+  } else if (message.type === 'EXECUTE_STEP_ON_TAB') {
+    simulateAction(message.payload.step)
+      .then(() => {
+        sendResponse({ ok: true });
+      })
+      .catch((err) => {
+        sendResponse({ ok: false, error: err.message || 'Unknown execution error' });
+      });
+    return true; // Keep response channel open async
   }
 });
 

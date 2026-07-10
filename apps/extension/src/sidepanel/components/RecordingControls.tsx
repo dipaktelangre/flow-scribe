@@ -1,5 +1,5 @@
 import React from 'react';
-import { TargetIcon, ExportIcon, SaveIcon, DeleteIcon, HomeIcon } from './icons';
+import { TargetIcon, ExportIcon, SaveIcon, DeleteIcon, HomeIcon, PlayIcon, PauseIcon, StopIcon } from './icons';
 
 /**
  * Props for the RecordingControls component.
@@ -11,6 +11,8 @@ interface RecordingControlsProps {
   isPickerActive: boolean;
   /** Number of recorded steps. */
   stepCount: number;
+  /** Current status of workflow replay. */
+  replayStatus: 'idle' | 'playing' | 'paused' | 'success' | 'failure';
   /** Called when the user toggles recording on/off. */
   onToggleRecording: () => void;
   /** Called when the user toggles the data target picker. */
@@ -23,6 +25,14 @@ interface RecordingControlsProps {
   onClear: () => void;
   /** Called to cancel the active recording view and return home. */
   onGoHome: () => void;
+  /** Called to start replay. */
+  onStartReplay: () => void;
+  /** Called to pause replay. */
+  onPauseReplay: () => void;
+  /** Called to resume replay. */
+  onResumeReplay: () => void;
+  /** Called to stop replay. */
+  onStopReplay: () => void;
 }
 
 /**
@@ -33,12 +43,17 @@ export default function RecordingControls({
   isRecording,
   isPickerActive,
   stepCount,
+  replayStatus,
   onToggleRecording,
   onTogglePicker,
   onExport,
   onSave,
   onClear,
   onGoHome,
+  onStartReplay,
+  onPauseReplay,
+  onResumeReplay,
+  onStopReplay,
 }: RecordingControlsProps) {
   return (
     <div className="px-3 py-2 bg-slate-900/40 border-b border-slate-800/40 flex-shrink-0">
@@ -46,12 +61,13 @@ export default function RecordingControls({
         {/* Record / Stop button (Universal design: Red dot for idle, Stop square for recording) */}
         <button
           onClick={onToggleRecording}
+          disabled={replayStatus !== 'idle'}
           title={isRecording ? 'Stop Recording' : 'Start Recording'}
           className={`w-7 h-7 rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer flex-shrink-0 ${
             isRecording
               ? 'bg-red-500/10 hover:bg-red-500/20 border border-red-500/30'
               : 'bg-slate-900 hover:bg-slate-800 border border-slate-700/60'
-          }`}
+          } ${replayStatus !== 'idle' ? 'opacity-40 cursor-not-allowed' : ''}`}
         >
           {isRecording ? (
             <div className="w-2.5 h-2.5 bg-red-500 rounded-xs" />
@@ -67,9 +83,11 @@ export default function RecordingControls({
               ? isPickerActive
                 ? 'Picker active'
                 : 'Recording...'
-              : stepCount > 0
-                ? `${stepCount} step${stepCount === 1 ? '' : 's'} captured`
-                : 'Start Recording'}
+              : replayStatus !== 'idle'
+                ? `Replay: ${replayStatus.toUpperCase()}`
+                : stepCount > 0
+                  ? `${stepCount} step${stepCount === 1 ? '' : 's'} captured`
+                  : 'Start Recording'}
           </p>
         </div>
 
@@ -90,34 +108,85 @@ export default function RecordingControls({
             </button>
           )}
 
-          {/* Home / Save / Export / Clear — only when stopped with steps */}
+          {/* Home / Save / Export / Clear / Replay — only when stopped with steps */}
           {stepCount > 0 && !isRecording && (
             <>
+              {/* Replay action controls */}
+              {replayStatus === 'idle' || replayStatus === 'success' || replayStatus === 'failure' ? (
+                <button
+                  onClick={onStartReplay}
+                  title="Replay Recording"
+                  className="icon-btn text-amber-400 hover:bg-amber-500/15 hover:border-amber-500/30 cursor-pointer"
+                >
+                  <PlayIcon size={14} className="fill-amber-400/20" />
+                </button>
+              ) : (
+                <>
+                  {replayStatus === 'playing' ? (
+                    <button
+                      onClick={onPauseReplay}
+                      title="Pause Replay"
+                      className="icon-btn text-yellow-400 hover:bg-yellow-500/15 hover:border-yellow-500/30 cursor-pointer"
+                    >
+                      <PauseIcon size={14} className="fill-yellow-400/20" />
+                    </button>
+                  ) : (
+                    <button
+                      onClick={onResumeReplay}
+                      title="Resume Replay"
+                      className="icon-btn text-emerald-400 hover:bg-emerald-500/15 hover:border-emerald-500/30 cursor-pointer"
+                    >
+                      <PlayIcon size={14} className="fill-emerald-400/20" />
+                    </button>
+                  )}
+                  <button
+                    onClick={onStopReplay}
+                    title="Stop Replay"
+                    className="icon-btn text-red-400 hover:bg-red-500/15 hover:border-red-500/30 cursor-pointer"
+                  >
+                    <StopIcon size={14} className="fill-red-400/20" />
+                  </button>
+                </>
+              )}
+
+              {/* Standard stopped workflow actions */}
               <button
                 onClick={onGoHome}
+                disabled={replayStatus === 'playing' || replayStatus === 'paused'}
                 title="Go to Dashboard / Close Recording"
-                className="icon-btn text-slate-450 hover:text-indigo-400 hover:bg-indigo-500/10"
+                className={`icon-btn text-slate-450 hover:text-indigo-400 hover:bg-indigo-500/10 ${
+                  replayStatus === 'playing' || replayStatus === 'paused' ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
+                }`}
               >
                 <HomeIcon size={14} />
               </button>
               <button
                 onClick={onSave}
+                disabled={replayStatus === 'playing' || replayStatus === 'paused'}
                 title="Save Recording"
-                className="icon-btn text-indigo-400 hover:bg-indigo-500/15 hover:border-indigo-500/30"
+                className={`icon-btn text-indigo-400 hover:bg-indigo-500/15 hover:border-indigo-500/30 ${
+                  replayStatus === 'playing' || replayStatus === 'paused' ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
+                }`}
               >
                 <SaveIcon size={14} />
               </button>
               <button
                 onClick={onExport}
+                disabled={replayStatus === 'playing' || replayStatus === 'paused'}
                 title="Export Code"
-                className="icon-btn text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10 hover:border-emerald-500/20"
+                className={`icon-btn text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10 hover:border-emerald-500/20 ${
+                  replayStatus === 'playing' || replayStatus === 'paused' ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
+                }`}
               >
                 <ExportIcon size={14} />
               </button>
               <button
                 onClick={onClear}
+                disabled={replayStatus === 'playing' || replayStatus === 'paused'}
                 title="Discard Recording"
-                className="icon-btn text-slate-500 hover:text-red-400 hover:bg-red-500/10 hover:border-red-500/20"
+                className={`icon-btn text-slate-500 hover:text-red-400 hover:bg-red-500/10 hover:border-red-500/20 ${
+                  replayStatus === 'playing' || replayStatus === 'paused' ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
+                }`}
               >
                 <DeleteIcon size={14} />
               </button>

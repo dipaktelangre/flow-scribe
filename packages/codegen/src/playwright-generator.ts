@@ -1,20 +1,47 @@
 import { WorkflowRecording, WorkflowStep, SelectorCandidate } from 'workflow-schema';
 
 /**
- * Normalizes a selector string into Playwright-compatible locator strings.
- * 
- * @param candidate The selector details from selector-engine.
- * @returns Playwright locator string (e.g. page.getByRole() or page.locator()).
+ * Checks if a selector consists solely of layout/cosmetic CSS classes.
  */
-function getPlaywrightLocator(candidate: SelectorCandidate): string {
+function isCosmeticSelector(val: string): boolean {
+  const cosmeticPatterns = [
+    /\.(d|flex|grid|items|justify|p|m|w|h|bg|text|border|rounded|shadow|opacity|z|cursor|overflow|pointer)-\w+/,
+    /\b(flex|grid|block|inline|static|relative|absolute|fixed|sticky)\b/,
+    /\b(mb\d+|mt\d+|mx\d+|my\d+|pb\d+|pt\d+|px\d+|py\d+)\b/
+  ];
+  return cosmeticPatterns.some(pat => pat.test(val));
+}
+
+/**
+ * Prioritizes semantic selector strategies over styling classes and filters out XPaths.
+ */
+function getOrderedSelectors(selectors: SelectorCandidate[]): SelectorCandidate[] {
+  // Completely ban absolute XPaths
+  const clean = selectors.filter((c) => c.strategy !== 'xpath' && !c.value.startsWith('/html'));
+  
+  // Separate semantic/unique strategies from cosmetic classes
+  const semantic = clean.filter((c) => !isCosmeticSelector(c.value));
+  const cosmetic = clean.filter((c) => isCosmeticSelector(c.value));
+  
+  return [...semantic, ...cosmetic];
+}
+
+/**
+ * Normalizes a selector string into a Playwright-compatible locator string.
+ * Sanitizes inner text whitespace and uses exact text matches for short strings.
+ */
+function getPlaywrightLocator(candidate: SelectorCandidate): string | null {
   const { strategy, value } = candidate;
+  if (strategy === 'xpath') return null;
+
+  const sanitizeText = (str: string) => str.replace(/\s+/g, ' ').trim().replace(/'/g, "\\'");
+
   if (strategy === 'role' && value.startsWith('role=')) {
-    // Parse role=button[name="Submit"] -> page.getByRole('button', { name: 'Submit' })
-    const match = value.match(/^role=([a-z]+)\[name="(.+)"\]$/);
+    // Parse role=button[name="Submit"] -> page.getByRole('button', { name: 'Submit', exact: true })
+    const match = value.match(/^role=([a-zA-Z0-9_-]+)\[name="(.+)"\]$/);
     if (match) {
       const [, roleName, accessibleName] = match;
-      const cleanName = accessibleName.replace(/'/g, "\\'");
-      return `page.getByRole('${roleName}', { name: '${cleanName}' })`;
+      return `page.getByRole('${roleName}', { name: '${sanitizeText(accessibleName)}', exact: true })`;
     }
   }
   if (strategy === 'testid') {
@@ -25,13 +52,50 @@ function getPlaywrightLocator(candidate: SelectorCandidate): string {
     }
   }
   if (strategy === 'label') {
-    return `page.getByLabel('${value.replace(/'/g, "\\'")}')`;
+    return `page.getByLabel('${sanitizeText(value)}')`;
   }
   if (strategy === 'text') {
-    return `page.getByText('${value.replace(/'/g, "\\'")}')`;
+    if (value.length < 50) {
+      return `page.getByText('${sanitizeText(value)}', { exact: true })`;
+    }
+    return `page.getByText('${sanitizeText(value)}')`;
   }
   // Fallback to page.locator()
   return `page.locator('${value.replace(/'/g, "\\'")}')`;
+}
+
+/**
+ * Chains up to 3 selector candidates using Playwright's native .or() logic.
+ */
+function buildLocatorChain(candidates: SelectorCandidate[] | undefined): string {
+  if (!candidates || candidates.length === 0) {
+    return 'page';
+  }
+
+  const ordered = getOrderedSelectors(candidates);
+  const locatorStrings: string[] = [];
+  const seenStrings = new Set<string>();
+
+  for (const candidate of ordered) {
+    const loc = getPlaywrightLocator(candidate);
+    if (loc && !seenStrings.has(loc)) {
+      seenStrings.add(loc);
+      locatorStrings.push(loc);
+    }
+    if (locatorStrings.length >= 3) {
+      break;
+    }
+  }
+
+  if (locatorStrings.length === 0) {
+    return 'page';
+  }
+
+  let chain = locatorStrings[0];
+  for (let i = 1; i < locatorStrings.length; i++) {
+    chain += `\n    .or(${locatorStrings[i]})`;
+  }
+  return chain;
 }
 
 /**
@@ -76,20 +140,31 @@ export function generatePlaywright(recording: WorkflowRecording): string {
   let sensitiveCount = 0;
 
   // 4. Loop steps
-  for (const step of recording.steps) {
-    lines.push(`  // Step ${step.order}: ${step.intent || step.type.toUpperCase()}`);
+  for (let i = 0; i < recording.steps.length; i++) {
+    const step = recording.steps[i];
 
-    // Add fallback selector comments if present
-    if (step.target?.selectors && step.target.selectors.length > 1) {
-      lines.push(`  // Locator Fallbacks:`);
-      step.target.selectors.slice(1, 4).forEach((candidate) => {
-        lines.push(`  // - ${getPlaywrightLocator(candidate)} (${candidate.reason || candidate.strategy})`);
-      });
+    // Check redundancy for navigation steps
+    if (step.type === 'navigate' && i > 0) {
+      const prevStep = recording.steps[i - 1];
+      const navigableTypes = ['click', 'submit', 'dblclick', 'keyboard'];
+      if (navigableTypes.includes(prevStep.type)) {
+        lines.push(`  // Step ${step.order}: Navigation to ${step.url} (implicitly handled by previous action)`);
+        lines.push('');
+        continue;
+      }
     }
 
-    const bestLocator = step.target?.selectors?.[0] 
-      ? getPlaywrightLocator(step.target.selectors[0]) 
-      : 'page';
+    // Suppress coordinates scrolling
+    if (step.type === 'scroll') {
+      lines.push(`  // Step ${step.order}: SCROLL (suppressed, Playwright auto-scrolls to elements)`);
+      lines.push('');
+      continue;
+    }
+
+    lines.push(`  // Step ${step.order}: ${step.intent || step.type.toUpperCase()}`);
+
+    const hasTarget = step.target?.selectors && step.target.selectors.length > 0;
+    const locatorChain = hasTarget ? buildLocatorChain(step.target!.selectors) : 'page';
 
     switch (step.type) {
       case 'navigate': {
@@ -97,44 +172,46 @@ export function generatePlaywright(recording: WorkflowRecording): string {
         break;
       }
       case 'click': {
-        lines.push(`  await ${bestLocator}.click();`);
+        const varName = `step${step.order}Locator`;
+        lines.push(`  const ${varName} = ${locatorChain};`);
+        lines.push(`  await ${varName}.click();`);
+        break;
+      }
+      case 'dblclick': {
+        const varName = `step${step.order}Locator`;
+        lines.push(`  const ${varName} = ${locatorChain};`);
+        lines.push(`  await ${varName}.dblclick();`);
         break;
       }
       case 'fill': {
+        const varName = `step${step.order}Locator`;
+        lines.push(`  const ${varName} = ${locatorChain};`);
         if (step.sensitive) {
           sensitiveCount++;
           const envVar = `FLOWSCRIBE_SECRET_${sensitiveCount}`;
           lines.push(`  // Masked sensitive inputs are mapped to env variables`);
-          lines.push(`  await ${bestLocator}.fill(process.env.${envVar} || '••••••••');`);
+          lines.push(`  await ${varName}.fill(process.env.${envVar} || '••••••••');`);
         } else {
           const val = (step.value || '').replace(/'/g, "\\'");
-          lines.push(`  await ${bestLocator}.fill('${val}');`);
+          lines.push(`  await ${varName}.fill('${val}');`);
         }
         break;
       }
       case 'select': {
+        const varName = `step${step.order}Locator`;
         const val = (step.value || '').replace(/'/g, "\\'");
-        lines.push(`  await ${bestLocator}.selectOption('${val}');`);
+        lines.push(`  const ${varName} = ${locatorChain};`);
+        lines.push(`  await ${varName}.selectOption('${val}');`);
         break;
       }
       case 'submit': {
-        lines.push(`  // Form submission`);
-        lines.push(`  await ${bestLocator}.press('Enter');`);
-        break;
-      }
-      case 'scroll': {
-        const scroll = step.scroll || { fromY: 0, toY: 0, containerPath: 'window' };
-        if (scroll.containerPath === 'window') {
-          lines.push(`  await page.evaluate(() => window.scrollTo(0, ${scroll.toY}));`);
-        } else {
-          const escapePath = (scroll.containerPath || '').replace(/'/g, "\\'");
-          lines.push(`  await page.locator('${escapePath}').evaluate((el) => el.scrollTop = ${scroll.toY});`);
-        }
+        const varName = `step${step.order}Locator`;
+        lines.push(`  const ${varName} = ${locatorChain};`);
+        lines.push(`  await ${varName}.press('Enter');`);
         break;
       }
       case 'keyboard': {
         const key = step.key || '';
-        // Map combinations like Control+s -> Control+s (Playwright press supports modifiers separated by +)
         lines.push(`  await page.keyboard.press('${key}');`);
         break;
       }
@@ -153,12 +230,14 @@ export function generatePlaywright(recording: WorkflowRecording): string {
     for (const target of recording.extractionTargets) {
       lines.push(`  // Extract data target: ${target.name}`);
       const varName = sanitizeVarName(target.name) || `extractedData${Date.now()}`;
-      const bestLocator = target.element.selectors?.[0]
-        ? getPlaywrightLocator(target.element.selectors[0])
-        : `page.locator('${target.element.domPath}')`;
+      
+      const locatorChain = buildLocatorChain(target.element.selectors);
+
+      lines.push(`  const ${varName}Locator = ${locatorChain};`);
+      lines.push(`  await expect(${varName}Locator).toBeVisible({ timeout: 15000 });`);
 
       if (target.targetKind === 'table') {
-        lines.push(`  const ${varName}Rows = ${bestLocator}.locator('tr');`);
+        lines.push(`  const ${varName}Rows = ${varName}Locator.locator('tr');`);
         lines.push(`  const ${varName}Data = await ${varName}Rows.evaluateAll((rows) => {`);
         lines.push(`    return rows.map(row => {`);
         lines.push(`      const cells = Array.from(row.querySelectorAll('td'));`);
@@ -167,7 +246,7 @@ export function generatePlaywright(recording: WorkflowRecording): string {
         lines.push(`  });`);
         lines.push(`  console.log('Extracted table:', ${varName}Data);`);
       } else {
-        lines.push(`  const ${varName}Text = await ${bestLocator}.textContent();`);
+        lines.push(`  const ${varName}Text = await ${varName}Locator.textContent();`);
         lines.push(`  expect(${varName}Text).toBeDefined();`);
         lines.push(`  console.log('Extracted data (${target.name}):', ${varName}Text?.trim());`);
       }

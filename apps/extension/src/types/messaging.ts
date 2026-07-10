@@ -12,7 +12,12 @@ export type MessageType =
   | 'TOGGLE_TARGET_PICKER'
   | 'ADD_EXTRACTION_TARGET'
   | 'UPDATE_STEP'
-  | 'REORDER_STEPS';
+  | 'REORDER_STEPS'
+  | 'START_REPLAY'
+  | 'PAUSE_REPLAY'
+  | 'RESUME_REPLAY'
+  | 'STOP_REPLAY'
+  | 'EXECUTE_STEP_ON_TAB';
 
 /**
  * Request to start recording.
@@ -139,6 +144,44 @@ export interface ClearCurrentRecordingMessage {
 }
 
 /**
+ * Request to start replay of the current recording.
+ */
+export interface StartReplayMessage {
+  type: 'START_REPLAY';
+}
+
+/**
+ * Request to pause the active replay.
+ */
+export interface PauseReplayMessage {
+  type: 'PAUSE_REPLAY';
+}
+
+/**
+ * Request to resume the paused replay.
+ */
+export interface ResumeReplayMessage {
+  type: 'RESUME_REPLAY';
+}
+
+/**
+ * Request to stop/abort the active replay.
+ */
+export interface StopReplayMessage {
+  type: 'STOP_REPLAY';
+}
+
+/**
+ * Message from background to content script to execute a step on the page.
+ */
+export interface ExecuteStepOnTabMessage {
+  type: 'EXECUTE_STEP_ON_TAB';
+  payload: {
+    step: WorkflowStep;
+  };
+}
+
+/**
  * Union type representing all possible typed messages in the extension.
  */
 export type ExtensionMessage =
@@ -153,4 +196,9 @@ export type ExtensionMessage =
   | ReorderStepsMessage
   | SaveCurrentRecordingMessage
   | LoadRecordingMessage
-  | ClearCurrentRecordingMessage;
+  | ClearCurrentRecordingMessage
+  | StartReplayMessage
+  | PauseReplayMessage
+  | ResumeReplayMessage
+  | StopReplayMessage
+  | ExecuteStepOnTabMessage;

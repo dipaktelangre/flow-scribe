@@ -18,6 +18,18 @@ export default function App() {
   const [isPickerActive, setIsPickerActive] = useState(false);
   const [showCodeModal, setShowCodeModal] = useState(false);
   const [editingStep, setEditingStep] = useState<WorkflowStep | null>(null);
+  const [replayState, setReplayState] = useState<{
+    status: 'idle' | 'playing' | 'paused' | 'success' | 'failure';
+    currentStepIndex: number;
+    currentStepId: string | null;
+    error?: string;
+    stepStatuses: Record<string, 'pending' | 'success' | 'failure'>;
+  }>({
+    status: 'idle',
+    currentStepIndex: 0,
+    currentStepId: null,
+    stepStatuses: {},
+  });
 
   // Phase 5: Suite and View state
   const [viewMode, setViewMode] = useState<'studio' | 'library'>('studio');
@@ -25,9 +37,12 @@ export default function App() {
 
   // Sync state from storage on mount and listen to updates
   useEffect(() => {
-    chrome.storage.local.get(['recordingState', 'currentRecording'], (data) => {
+    chrome.storage.local.get(['recordingState', 'currentRecording', 'replayState'], (data) => {
       setIsRecording(data.recordingState === 'recording');
       setRecording(data.currentRecording || null);
+      if (data.replayState) {
+        setReplayState(data.replayState);
+      }
     });
 
     const handleStorageChange = (changes: Record<string, chrome.storage.StorageChange>, areaName: string) => {
@@ -37,6 +52,16 @@ export default function App() {
         }
         if (changes.currentRecording) {
           setRecording(changes.currentRecording.newValue || null);
+        }
+        if (changes.replayState) {
+          setReplayState(
+            changes.replayState.newValue || {
+              status: 'idle',
+              currentStepIndex: 0,
+              currentStepId: null,
+              stepStatuses: {},
+            }
+          );
         }
       }
     };
@@ -129,6 +154,22 @@ export default function App() {
     setViewMode('studio');
   };
 
+  const handleStartReplay = () => {
+    chrome.runtime.sendMessage({ type: 'START_REPLAY' });
+  };
+
+  const handlePauseReplay = () => {
+    chrome.runtime.sendMessage({ type: 'PAUSE_REPLAY' });
+  };
+
+  const handleResumeReplay = () => {
+    chrome.runtime.sendMessage({ type: 'RESUME_REPLAY' });
+  };
+
+  const handleStopReplay = () => {
+    chrome.runtime.sendMessage({ type: 'STOP_REPLAY' });
+  };
+
   const steps = recording?.steps || [];
 
   if (viewMode === 'library') {
@@ -150,12 +191,17 @@ export default function App() {
         isRecording={isRecording}
         isPickerActive={isPickerActive}
         stepCount={steps.length}
+        replayStatus={replayState.status}
         onToggleRecording={toggleRecording}
         onTogglePicker={togglePicker}
         onExport={handleExport}
         onSave={() => setShowSaveModal(true)}
         onClear={handleClearRecording}
         onGoHome={() => chrome.runtime.sendMessage({ type: 'CLEAR_CURRENT_RECORDING' })}
+        onStartReplay={handleStartReplay}
+        onPauseReplay={handlePauseReplay}
+        onResumeReplay={handleResumeReplay}
+        onStopReplay={handleStopReplay}
       />
 
       {/* Timeline — sole scrollable region */}
@@ -164,6 +210,7 @@ export default function App() {
           steps={steps}
           extractionTargetCount={recording?.extractionTargets?.length || 0}
           sensitiveFieldsMasked={recording?.privacy?.sensitiveFieldsMasked || 0}
+          replayState={replayState}
           onDeleteStep={deleteStep}
           onEditStep={handleEditStep}
           onLoadRecording={handleLoadRecording}

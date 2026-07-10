@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Dynamic SPA Simulator</title>
+</head>
+<body>
+    <h1>Dynamic SPA</h1>
+    <button id="load-btn" onclick="loadContent()">Load Async Content</button>
+    <div id="container"></div>
+
+    <script>
+        function loadContent() {
+            document.getElementById('load-btn').disabled = true;
+            document.getElementById('load-btn').innerText = 'Loading...';
+            setTimeout(() => {
+                const container = document.getElementById('container');
+                container.innerHTML = `
+                    <div style="margin-top: 20px; padding: 20px; border: 1px solid #ccc;">
+                        <h2>Hidden Form Loaded!</h2>
+                        <input type="text" id="spa-input" placeholder="Type here...">
+                        <button id="spa-submit" onclick="submitSpa()">Submit SPA</button>
+                        <p id="spa-result"></p>
+                    </div>
+                `;
+                
+                // Simulate React synthetic event logic - only updates if 'input' event was fired internally
+                const input = document.getElementById('spa-input');
+                let internalState = '';
+                input.addEventListener('input', (e) => {
+                    internalState = e.target.value;
+                });
+                
+                window.submitSpa = function() {
+                    // Check if internal state matches value (fails if value was set via DOM property without events)
+                    if (internalState === input.value) {
+                        document.getElementById('spa-result').innerText = 'Success: ' + internalState;
+                        document.getElementById('spa-result').style.color = 'green';
+                    } else {
+                        document.getElementById('spa-result').innerText = 'Error: Value set without synthetic events!';
+                        document.getElementById('spa-result').style.color = 'red';
+                    }
+                };
+                
+                document.getElementById('load-btn').innerText = 'Loaded';
+            }, 3000); // 3 second delay to test polling retry logic
+        }
+    </script>
+</body>
+</html>

@@ -4,6 +4,7 @@ import { calculateStabilityMultiplier } from './stability-scorer.js';
 
 export * from './accessible-name.js';
 export * from './stability-scorer.js';
+export * from './resolver.js';
 
 /**
  * Checks if a selector uniquely queries exactly one element under the target root.
@@ -61,7 +62,11 @@ function getDOMPath(element: Element): string {
   while (current && current.tagName.toLowerCase() !== 'body' && current.parentElement) {
     let segment = current.tagName.toLowerCase();
     if (current.id && !/[a-zA-Z0-9]+-\d+/.test(current.id)) {
-      segment += `#${current.id}`;
+      try {
+        segment += `#${CSS.escape(current.id)}`;
+      } catch {
+        segment += `#${current.id}`;
+      }
       path.unshift(segment);
       break;
     } else {
@@ -171,13 +176,57 @@ export function buildSelectorCandidates(
   }
 
   // 4. Stable visible text
-  if (accessibleName && accessibleName.length < 50 && ['button', 'a', 'label'].includes(tagName)) {
+  if (accessibleName && accessibleName.length < 50) {
+    const isSemanticTag = ['button', 'a', 'label'].includes(tagName);
+    const confidenceOffset = isSemanticTag ? 0 : 0.2; // Lower confidence for generic tags
+    
+    candidates.push({
+      strategy: 'text',
+      value: `exact:${accessibleName}`,
+      confidence: 0.76 - confidenceOffset,
+      unique: false,
+      reason: isSemanticTag ? 'Matched via exact stable inner text content' : 'Matched via exact inner text on non-semantic tag',
+    });
     candidates.push({
       strategy: 'text',
       value: accessibleName,
-      confidence: 0.75,
+      confidence: 0.75 - confidenceOffset,
       unique: false,
-      reason: 'Matched via stable inner text content',
+      reason: isSemanticTag ? 'Matched via stable inner text content' : 'Matched via inner text on non-semantic tag',
+    });
+  }
+
+  // 4.5. Placeholder, Alt, Title attributes
+  const placeholder = el.getAttribute('placeholder');
+  if (placeholder) {
+    candidates.push({
+      strategy: 'placeholder',
+      value: placeholder,
+      confidence: 0.72,
+      unique: false,
+      reason: 'Matched via placeholder attribute',
+    });
+  }
+
+  const altText = el.getAttribute('alt');
+  if (altText) {
+    candidates.push({
+      strategy: 'alt',
+      value: altText,
+      confidence: 0.71,
+      unique: false,
+      reason: 'Matched via alt text attribute',
+    });
+  }
+
+  const titleText = el.getAttribute('title');
+  if (titleText) {
+    candidates.push({
+      strategy: 'title',
+      value: titleText,
+      confidence: 0.70,
+      unique: false,
+      reason: 'Matched via title attribute',
     });
   }
 
@@ -241,6 +290,18 @@ export function buildSelectorCandidates(
     unique: true,
     reason: 'Absolute XPath fallback',
   });
+
+  // 8. Coordinates Fallback
+  const rect = el.getBoundingClientRect();
+  if (rect.width > 0 && rect.height > 0) {
+    candidates.push({
+      strategy: 'coordinates',
+      value: `${Math.round(rect.x + window.scrollX)},${Math.round(rect.y + window.scrollY)}`,
+      confidence: 0.1,
+      unique: true,
+      reason: 'Absolute screen coordinates fallback',
+    });
+  }
 
   // Sort candidates: unique matches first, then order by confidence score descending
   return candidates.sort((a, b) => {

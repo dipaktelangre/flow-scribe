@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Output Frame</title>
+</head>
+<body>
+    <h1>My First Heading</h1>
+    <p>My first paragraph.</p>
+    <form onsubmit="event.preventDefault(); document.getElementById('result').innerText = 'Submitted: ' + document.getElementById('demo-input').value;">
+        <label for="demo-input">Test Input:</label>
+        <input type="text" id="demo-input" name="demo">
+        <button type="submit" id="submit-btn">Submit inside iframe</button>
+    </form>
+    <p id="result" style="color: green; font-weight: bold;"></p>
+</body>
+</html>

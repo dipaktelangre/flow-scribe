@@ -4,12 +4,24 @@ import { db } from './db';
 
 chrome.runtime.onInstalled.addListener(() => {
   console.log('FlowScribe Extension Installed!');
-  chrome.storage.local.get(['recordingState', 'currentRecording'], (data) => {
+  chrome.storage.local.get(['recordingState', 'currentRecording', 'replayState'], (data) => {
+    const updates: any = {};
     if (!data.recordingState) {
-      chrome.storage.local.set({
-        recordingState: 'idle',
-        currentRecording: null,
-      });
+      updates.recordingState = 'idle';
+    }
+    if (data.currentRecording === undefined) {
+      updates.currentRecording = null;
+    }
+    if (!data.replayState) {
+      updates.replayState = {
+        status: 'idle',
+        currentStepIndex: 0,
+        currentStepId: null,
+        stepStatuses: {},
+      };
+    }
+    if (Object.keys(updates).length > 0) {
+      chrome.storage.local.set(updates);
     }
   });
 });
@@ -106,6 +118,12 @@ async function handleMessage(message: ExtensionMessage, sender: chrome.runtime.M
       await chrome.storage.local.set({
         recordingState: 'recording',
         currentRecording: initialRecording,
+        replayState: {
+          status: 'idle',
+          currentStepIndex: 0,
+          currentStepId: null,
+          stepStatuses: {},
+        },
       });
 
       await broadcastStatus();
@@ -144,6 +162,7 @@ async function handleMessage(message: ExtensionMessage, sender: chrome.runtime.M
         id: crypto.randomUUID(),
         order: recording.steps.length + 1,
         timestampOffsetMs: offset,
+        frameId: sender.frameId,
       };
 
       recording.steps.push(completedStep);
@@ -283,7 +302,16 @@ async function handleMessage(message: ExtensionMessage, sender: chrome.runtime.M
       });
 
       // Clear the current active session
-      await chrome.storage.local.set({ recordingState: 'idle', currentRecording: null });
+      await chrome.storage.local.set({
+        recordingState: 'idle',
+        currentRecording: null,
+        replayState: {
+          status: 'idle',
+          currentStepIndex: 0,
+          currentStepId: null,
+          stepStatuses: {},
+        },
+      });
       await broadcastStatus();
       return { ok: true };
     }
@@ -296,14 +324,97 @@ async function handleMessage(message: ExtensionMessage, sender: chrome.runtime.M
       await chrome.storage.local.set({
         recordingState: 'stopped',
         currentRecording: record.recording,
+        replayState: {
+          status: 'idle',
+          currentStepIndex: 0,
+          currentStepId: null,
+          stepStatuses: {},
+        },
       });
       await broadcastStatus();
       return { ok: true };
     }
 
     case 'CLEAR_CURRENT_RECORDING': {
-      await chrome.storage.local.set({ recordingState: 'idle', currentRecording: null });
+      await chrome.storage.local.set({
+        recordingState: 'idle',
+        currentRecording: null,
+        replayState: {
+          status: 'idle',
+          currentStepIndex: 0,
+          currentStepId: null,
+          stepStatuses: {},
+        },
+      });
       await broadcastStatus();
+      return { ok: true };
+    }
+
+    case 'START_REPLAY': {
+      const data = await chrome.storage.local.get(['currentRecording']);
+      const recording = data.currentRecording as WorkflowRecording | null;
+      if (!recording || recording.steps.length === 0) {
+        return { ok: false, reason: 'No steps to replay' };
+      }
+
+      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+      const activeTab = tabs[0];
+      if (!activeTab?.id) {
+        return { ok: false, reason: 'No active tab found' };
+      }
+
+      const initialStatuses: Record<string, 'pending' | 'success' | 'failure'> = {};
+      recording.steps.forEach((step) => {
+        initialStatuses[step.id] = 'pending';
+      });
+
+      const replayState: ReplayState = {
+        status: 'playing',
+        currentStepIndex: 0,
+        currentStepId: recording.steps[0].id,
+        stepStatuses: initialStatuses,
+      };
+
+      await chrome.storage.local.set({ replayState });
+      activeReplayTabId = activeTab.id;
+
+      // Start the replay loop asynchronously
+      runNextReplayStep(activeTab.id);
+      return { ok: true };
+    }
+
+    case 'PAUSE_REPLAY': {
+      const data = await chrome.storage.local.get(['replayState']);
+      const replay = data.replayState as ReplayState | undefined;
+      if (replay && replay.status === 'playing') {
+        replay.status = 'paused';
+        await chrome.storage.local.set({ replayState: replay });
+      }
+      return { ok: true };
+    }
+
+    case 'RESUME_REPLAY': {
+      const data = await chrome.storage.local.get(['replayState']);
+      const replay = data.replayState as ReplayState | undefined;
+      if (replay && replay.status === 'paused') {
+        replay.status = 'playing';
+        await chrome.storage.local.set({ replayState: replay });
+        if (activeReplayTabId !== null) {
+          runNextReplayStep(activeReplayTabId);
+        }
+      }
+      return { ok: true };
+    }
+
+    case 'STOP_REPLAY': {
+      const replayState: ReplayState = {
+        status: 'idle',
+        currentStepIndex: 0,
+        currentStepId: null,
+        stepStatuses: {},
+      };
+      await chrome.storage.local.set({ replayState });
+      activeReplayTabId = null;
       return { ok: true };
     }
 
@@ -448,6 +559,158 @@ async function captureScreenshot(workflowId: string, stepId: string): Promise<vo
   } catch (err) {
     // Non-fatal: screenshot capture can fail if tab is not focusable
     console.warn(`Screenshot capture skipped for step ${stepId}:`, err);
+  }
+}
+
+interface ReplayState {
+  status: 'idle' | 'playing' | 'paused' | 'success' | 'failure';
+  currentStepIndex: number;
+  currentStepId: string | null;
+  error?: string;
+  stepStatuses: Record<string, 'pending' | 'success' | 'failure'>;
+}
+
+let activeReplayTabId: number | null = null;
+
+/**
+ * Assures a tab is fully loaded and ready before executing a step.
+ */
+function ensureTabReady(tabId: number): Promise<void> {
+  return new Promise((resolve) => {
+    let resolved = false;
+    let timeoutId: any;
+
+    const finish = () => {
+      if (resolved) return;
+      resolved = true;
+      clearTimeout(timeoutId);
+      resolve();
+    };
+
+    chrome.tabs.get(tabId, (tab) => {
+      if (!tab) {
+        finish();
+        return;
+      }
+      if (tab.status === 'complete') {
+        finish();
+      } else {
+        const listener = (updatedTabId: number, changeInfo: chrome.tabs.TabChangeInfo) => {
+          if (updatedTabId === tabId && changeInfo.status === 'complete') {
+            chrome.tabs.onUpdated.removeListener(listener);
+            finish();
+          }
+        };
+        chrome.tabs.onUpdated.addListener(listener);
+        
+        // Timeout after 5 seconds to prevent indefinite hangs on pages that never reach 'complete' status
+        timeoutId = setTimeout(() => {
+          chrome.tabs.onUpdated.removeListener(listener);
+          finish();
+        }, 5000);
+      }
+    });
+  });
+}
+
+/**
+ * Executes the next step in the replay sequence.
+ */
+async function runNextReplayStep(tabId: number): Promise<void> {
+  try {
+    const data = await chrome.storage.local.get(['replayState', 'currentRecording']);
+    const replay = data.replayState as ReplayState | undefined;
+    const recording = data.currentRecording as WorkflowRecording | null;
+
+    if (!replay || replay.status !== 'playing' || !recording) {
+      return;
+    }
+
+    const steps = recording.steps;
+    const index = replay.currentStepIndex;
+
+    if (index >= steps.length) {
+      // Completed successfully!
+      replay.status = 'success';
+      replay.currentStepId = null;
+      await chrome.storage.local.set({ replayState: replay });
+      activeReplayTabId = null;
+      return;
+    }
+
+    const step = steps[index];
+    replay.currentStepId = step.id;
+    await chrome.storage.local.set({ replayState: replay });
+
+    // Validate tab exists
+    try {
+      await chrome.tabs.get(tabId);
+    } catch {
+      replay.status = 'failure';
+      replay.error = 'Execution tab was closed.';
+      replay.stepStatuses[step.id] = 'failure';
+      await chrome.storage.local.set({ replayState: replay });
+      activeReplayTabId = null;
+      return;
+    }
+
+    // Ensure tab is loaded
+    await ensureTabReady(tabId);
+
+    if (step.type === 'navigate') {
+      // Trigger navigation
+      await chrome.tabs.update(tabId, { url: step.url });
+      
+      // Wait for navigation complete
+      await ensureTabReady(tabId);
+      // Wait extra time for SPA DOM rendering (complex pages like Google Search need more)
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+
+      replay.stepStatuses[step.id] = 'success';
+      replay.currentStepIndex = index + 1;
+      await chrome.storage.local.set({ replayState: replay });
+
+      // Run next step
+      setTimeout(() => runNextReplayStep(tabId), 500);
+    } else {
+      // Send execution message to content script (specifically target the iframe if recorded)
+      const options = step.frameId !== undefined ? { frameId: step.frameId } : {};
+      chrome.tabs.sendMessage(tabId, { type: 'EXECUTE_STEP_ON_TAB', payload: { step } }, options, async (response) => {
+        // Reload storage context in case state changed (e.g. paused/stopped while waiting)
+        const currentData = await chrome.storage.local.get(['replayState']);
+        const currentReplay = currentData.replayState as ReplayState | undefined;
+        if (!currentReplay || currentReplay.status !== 'playing') {
+          return;
+        }
+
+        if (chrome.runtime.lastError) {
+          currentReplay.status = 'failure';
+          currentReplay.error = `Content script connection failed. Make sure the page is loaded.`;
+          currentReplay.stepStatuses[step.id] = 'failure';
+          await chrome.storage.local.set({ replayState: currentReplay });
+          activeReplayTabId = null;
+          return;
+        }
+
+        if (response && response.ok) {
+          currentReplay.stepStatuses[step.id] = 'success';
+          currentReplay.currentStepIndex = index + 1;
+          await chrome.storage.local.set({ replayState: currentReplay });
+
+          // Run next step
+          setTimeout(() => runNextReplayStep(tabId), 1000);
+        } else {
+          currentReplay.status = 'failure';
+          currentReplay.error = response?.error || 'Step simulation failed';
+          currentReplay.stepStatuses[step.id] = 'failure';
+          await chrome.storage.local.set({ replayState: currentReplay });
+          activeReplayTabId = null;
+        }
+      });
+    }
+  } catch (err: any) {
+    console.error('Error running replay step:', err);
+    activeReplayTabId = null;
   }
 }
 

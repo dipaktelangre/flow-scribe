@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Keyboard Form</title>
+</head>
+<body>
+    <h1>Keyboard Accessible Form</h1>
+    <form id="key-form" onsubmit="event.preventDefault(); document.getElementById('key-result').innerText = 'Form Submitted';">
+        <label for="first-name">First Name:</label>
+        <input type="text" id="first-name" tabindex="1">
+        <br><br>
+        <label for="last-name">Last Name:</label>
+        <input type="text" id="last-name" tabindex="2">
+        <br><br>
+        <button type="submit" id="submit-btn" tabindex="3">Submit</button>
+    </form>
+    <p id="key-result" style="color: blue; font-weight: bold;"></p>
+</body>
+</html>

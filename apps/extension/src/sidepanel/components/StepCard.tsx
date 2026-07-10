@@ -9,6 +9,8 @@ import ScreenshotPreview from './ScreenshotPreview';
 interface StepCardProps {
   /** The workflow step to render. */
   step: WorkflowStep;
+  /** Replay status of this step. */
+  executionStatus?: 'idle' | 'executing' | 'paused' | 'success' | 'failure';
   /** Called when the user clicks delete on this step. */
   onDelete: (stepId: string) => void;
   /** Called when the user clicks edit on this step. */
@@ -64,14 +66,29 @@ function getBestSelector(target?: any): string {
  * Compact step card — denser layout with inline icon + type + time.
  * Edit/delete buttons appear on hover.
  */
-export default function StepCard({ step, onDelete, onEdit }: StepCardProps) {
+function getExecutionStatusClass(status?: string): string {
+  switch (status) {
+    case 'executing':
+      return 'ring-2 ring-indigo-500/50 shadow-[0_0_12px_rgba(99,102,241,0.25)] border-indigo-400/40 animate-pulse';
+    case 'paused':
+      return 'ring-2 ring-yellow-500/30 border-yellow-400/40';
+    case 'success':
+      return 'border-emerald-500/45 bg-emerald-950/20';
+    case 'failure':
+      return 'border-red-500/45 bg-red-950/20 shadow-[0_0_10px_rgba(239,68,68,0.15)]';
+    default:
+      return '';
+  }
+}
+
+export default function StepCard({ step, executionStatus, onDelete, onEdit }: StepCardProps) {
   const colorClass = getStepColorClass(step.type);
   const bestSelector = getBestSelector(step.target);
   const StepIcon = getStepIconComponent(step.type);
 
   return (
     <div
-      className={`px-2.5 py-2 bg-gradient-to-r border rounded-lg flex items-start space-x-2 transition-all duration-150 group hover:shadow-sm relative ${colorClass}`}
+      className={`px-2.5 py-2 bg-gradient-to-r border rounded-lg flex items-start space-x-2 transition-all duration-150 group hover:shadow-sm relative ${colorClass} ${getExecutionStatusClass(executionStatus)}`}
     >
       {/* Step icon */}
       <div className="flex-shrink-0 w-6 h-6 rounded-md bg-slate-950/40 border border-current/10 flex items-center justify-center">
@@ -82,8 +99,19 @@ export default function StepCard({ step, onDelete, onEdit }: StepCardProps) {
       <div className="flex-1 min-w-0 pr-5">
         {/* Top row: step type + offset */}
         <div className="flex items-center justify-between">
-          <span className="text-[10px] font-semibold text-slate-200 capitalize truncate">
-            {step.type}{step.target?.tagName ? ` ‹${step.target.tagName}›` : ''}
+          <span className="text-[10px] font-semibold text-slate-200 capitalize truncate flex items-center space-x-1.5">
+            {executionStatus === 'executing' && (
+              <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-ping flex-shrink-0" />
+            )}
+            {executionStatus === 'success' && (
+              <span className="text-emerald-400 font-bold flex-shrink-0" title="Step replayed successfully">✓</span>
+            )}
+            {executionStatus === 'failure' && (
+              <span className="text-red-400 font-bold flex-shrink-0" title="Step replay failed">✗</span>
+            )}
+            <span>
+              {step.type}{step.target?.tagName ? ` ‹${step.target.tagName}›` : ''}
+            </span>
           </span>
           <span className="text-[8px] font-mono text-slate-500 flex-shrink-0 ml-2">
             {formatOffset(step.timestampOffsetMs)}
@@ -131,7 +159,7 @@ export default function StepCard({ step, onDelete, onEdit }: StepCardProps) {
           </span>
         )}
 
-        <ScreenshotPreview screenshotRef={step.screenshotRef} stepOrder={step.order} />
+        <ScreenshotPreview step={step} />
       </div>
 
       {/* Hover actions */}

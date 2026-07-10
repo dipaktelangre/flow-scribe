@@ -23,7 +23,7 @@ export type StepType =
  */
 export interface SelectorCandidate {
   /** The locator strategy employed (e.g., testid, role, text). */
-  strategy: 'testid' | 'role' | 'label' | 'text' | 'css' | 'xpath';
+  strategy: 'testid' | 'role' | 'label' | 'text' | 'css' | 'xpath' | 'placeholder' | 'alt' | 'title' | 'coordinates';
   /** The generated selector value string. */
   value: string;
   /** Floating confidence score between 0 and 1. */
@@ -94,6 +94,8 @@ export interface WorkflowStep {
   screenshotRef?: string;
   /** Correlated web request IDs triggered by this step. */
   networkRequestIds?: string[];
+  /** Optional ID of the iframe the step occurred in. */
+  frameId?: number;
 }
 
 /**
