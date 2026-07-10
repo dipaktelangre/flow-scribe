@@ -157,6 +157,25 @@ async function handleMessage(message: ExtensionMessage, sender: chrome.runtime.M
       const startMs = new Date(recording.createdAt).getTime();
       const offset = Math.max(0, timestamp - startMs);
 
+      // Smart wait detection: if time elapsed since last step is > 2000ms, auto-inject a wait step!
+      if (recording.steps.length > 0) {
+        const lastStep = recording.steps[recording.steps.length - 1];
+        const lastStepTime = startMs + lastStep.timestampOffsetMs;
+        const elapsed = timestamp - lastStepTime;
+        if (elapsed > 2000) {
+          const waitStep: WorkflowStep = {
+            id: crypto.randomUUID(),
+            order: recording.steps.length + 1,
+            type: 'wait',
+            intent: `Wait ${Math.round(elapsed)}ms`,
+            timestampOffsetMs: lastStep.timestampOffsetMs + 10,
+            value: String(elapsed),
+            url: lastStep.url,
+          };
+          recording.steps.push(waitStep);
+        }
+      }
+
       const completedStep: WorkflowStep = {
         ...step,
         id: crypto.randomUUID(),

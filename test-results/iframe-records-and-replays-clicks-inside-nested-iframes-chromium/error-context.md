@@ -14,14 +14,14 @@
 ```
 Error: expect(locator).toBeVisible() failed
 
-Locator: locator('[data-type="fill"]')
+Locator: locator('[data-type="click"]')
 Expected: visible
 Timeout: 5000ms
 Error: element(s) not found
 
 Call log:
   - Expect "toBeVisible" with timeout 5000ms
-  - waiting for locator('[data-type="fill"]')
+  - waiting for locator('[data-type="click"]')
 
 ```
 
@@ -36,9 +36,9 @@ Call log:
 - paragraph: Recording...
 - button "Mark Data Target":
   - img
-- text: "4"
+- text: "5"
 - main:
-  - text: Timeline · 4
+  - text: Timeline · 5
   - img
   - text: navigate 0s
   - paragraph
@@ -54,11 +54,17 @@ Call log:
   - button "Delete step":
     - img
   - img
-  - text: fill ‹input› +2.2s
+  - text: wait +0.0s 2587
+  - button "Edit step":
+    - img
+  - button "Delete step":
+    - img
+  - img
+  - text: fill ‹input› +2.6s
   - paragraph: "#demo-input"
   - text: Playwright Test
-  - button "Screenshot of step 3 Screenshot":
-    - img "Screenshot of step 3"
+  - button "Screenshot of step 4 Screenshot":
+    - img "Screenshot of step 4"
     - img
     - text: Screenshot
     - button "Download screenshot":
@@ -68,7 +74,7 @@ Call log:
   - button "Delete step":
     - img
   - img
-  - text: submit ‹form› +2.2s
+  - text: submit ‹form› +3.2s
   - paragraph: form:nth-child(3)
   - button "Edit step":
     - img
@@ -111,9 +117,9 @@ Call log:
   28 | 
   29 |   // 6. Verify steps were recorded
   30 |   // Step 1: Navigate, Step 2: Fill, Step 3: Click
-> 31 |   await expect(panelPage.locator('[data-type="fill"]')).toBeVisible();
-     |                                                         ^ Error: expect(locator).toBeVisible() failed
-  32 |   await expect(panelPage.locator('[data-type="click"]')).toBeVisible();
+  31 |   await expect(panelPage.locator('[data-type="fill"]')).toBeVisible();
+> 32 |   await expect(panelPage.locator('[data-type="click"]')).toBeVisible();
+     |                                                          ^ Error: expect(locator).toBeVisible() failed
   33 | 
   34 |   // 5. Stop recording
   35 |   await panelPage.bringToFront();

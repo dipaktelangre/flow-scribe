@@ -217,7 +217,7 @@ export default function StepTimeline({
           }
 
           return (
-            <div key={step.id} data-active-step={isCurrent}>
+            <div key={step.id} data-active-step={isCurrent} data-type={step.type}>
               <StepCard
                 step={step}
                 executionStatus={executionStatus}
