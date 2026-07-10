@@ -1,10 +1,9 @@
 import { test, expect } from '../fixtures/test-extension';
-import path from 'path';
 
 test('records and replays keyboard Tab navigation and Enter submission', async ({ context, extensionId }) => {
   const page = await context.newPage();
   const panelPage = await context.newPage();
-  
+
   await panelPage.goto(`chrome-extension://${extensionId}/src/sidepanel/index.html`);
   await panelPage.getByRole('button', { name: 'Start Recording' }).click();
 
@@ -24,7 +23,7 @@ test('records and replays keyboard Tab navigation and Enter submission', async (
 
   // Submit via Enter key
   await page.keyboard.press('Enter');
-  
+
   // Verify it did something locally
   await expect(page.locator('#key-result')).toHaveText('Form Submitted');
 
@@ -36,12 +35,12 @@ test('records and replays keyboard Tab navigation and Enter submission', async (
   // Stop recording
   await panelPage.bringToFront();
   await panelPage.getByRole('button', { name: 'Stop Recording' }).click();
-  
+
   // Reset page and Replay
   await page.bringToFront();
   await page.reload();
   await expect(page.locator('#key-result')).toHaveText(''); // Ensure reset
-  
+
   await panelPage.bringToFront();
   await panelPage.getByRole('button', { name: 'Play' }).click();
 
