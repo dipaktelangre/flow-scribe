@@ -345,11 +345,6 @@ function handleInput(event: Event) {
       activeInputElement = target;
       activeInputStartValue = target.value;
     }
-
-    clearTimeout(activeInputTimeout);
-    activeInputTimeout = setTimeout(() => {
-      flushActiveInput();
-    }, 500);
   }
 }
 
@@ -382,6 +377,36 @@ function handleSubmit(event: SubmitEvent) {
 function handleFocusOut(event: FocusEvent) {
   const target = getDeepEventTarget(event);
   if (activeInputElement === target) {
+    // Check if the element was detached/removed from the DOM (e.g. Astro/React hydration)
+    if (target && !target.isConnected) {
+      const selectors = buildSelectorCandidates(target);
+      let newElement: HTMLElement | null = null;
+      for (const sel of selectors) {
+        try {
+          const found = document.querySelector(sel.value) as HTMLElement;
+          if (found && found.isConnected) {
+            newElement = found;
+            break;
+          }
+        } catch {}
+      }
+
+      if (newElement && (newElement instanceof HTMLInputElement || newElement instanceof HTMLTextAreaElement)) {
+        activeInputElement = newElement;
+        newElement.focus();
+        
+        // Restore cursor position if supported
+        if ('selectionStart' in newElement && 'selectionStart' in target) {
+          const start = (target as any).selectionStart;
+          const end = (target as any).selectionEnd;
+          if (typeof start === 'number' && typeof end === 'number') {
+            (newElement as any).setSelectionRange(start, end);
+          }
+        }
+        return; // Avoid flushing the step since typing continues on the hydrated element
+      }
+    }
+
     flushActiveInput();
   }
 }
@@ -852,7 +877,7 @@ async function simulateAction(step: WorkflowStep): Promise<void> {
       if (!element) return;
       const form = element instanceof HTMLFormElement ? element : element.closest('form');
       if (form) {
-        const submitEvent = new SubmitEvent('submit', { bubbles: true, cancelable: true });
+        const submitEvent = new Event('submit', { bubbles: true, cancelable: true });
         form.dispatchEvent(submitEvent);
         if (!submitEvent.defaultPrevented) {
           form.submit();

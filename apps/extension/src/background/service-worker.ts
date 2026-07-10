@@ -51,13 +51,16 @@ async function broadcastStatus() {
   });
 }
 
+let messageQueue = Promise.resolve();
+
 /**
  * Handles extension control and event capture messages.
  */
 chrome.runtime.onMessage.addListener((messageObj, sender, sendResponse) => {
   const message = messageObj as ExtensionMessage;
 
-  handleMessage(message, sender)
+  messageQueue = messageQueue
+    .then(() => handleMessage(message, sender))
     .then((response) => {
       if (response !== undefined) {
         sendResponse(response);
@@ -65,6 +68,7 @@ chrome.runtime.onMessage.addListener((messageObj, sender, sendResponse) => {
     })
     .catch((error) => {
       console.error('Error handling message:', error);
+      sendResponse({ ok: false, error: String(error) });
     });
 
   return true; // Keep message channel open for async response
@@ -694,7 +698,7 @@ async function runNextReplayStep(tabId: number): Promise<void> {
       await chrome.storage.local.set({ replayState: replay });
 
       // Run next step
-      setTimeout(() => runNextReplayStep(tabId), 500);
+      runNextReplayStep(tabId);
     } else {
       // Send execution message to main frame content script, which will forward to subframes if needed
       chrome.tabs.sendMessage(tabId, { type: 'EXECUTE_STEP_ON_TAB', payload: { step } }, async (response) => {
@@ -722,7 +726,7 @@ async function runNextReplayStep(tabId: number): Promise<void> {
           await chrome.storage.local.set({ replayState: currentReplay });
 
           // Run next step
-          setTimeout(() => runNextReplayStep(tabId), 1000);
+          runNextReplayStep(tabId);
         } else {
           currentReplay.status = 'failure';
           currentReplay.error = response?.error || 'Step simulation failed';

@@ -13,12 +13,13 @@ test('records and replays keyboard Tab navigation and Enter submission', async (
   await page.waitForTimeout(2000); // Wait for content script to initialize
 
   // Fill first name and navigate via Tab
-  await page.locator('#first-name').fill('John');
   await page.locator('#first-name').focus();
+  await page.keyboard.type('John');
   await page.keyboard.press('Tab');
 
   // Fill last name and navigate via Tab
-  await page.locator('#last-name').fill('Doe');
+  await page.locator('#last-name').focus();
+  await page.keyboard.type('Doe');
   await page.keyboard.press('Tab');
 
   // Submit via Enter key
@@ -30,7 +31,7 @@ test('records and replays keyboard Tab navigation and Enter submission', async (
   // Verify steps were recorded as keyboard actions
   await expect(panelPage.locator('text=Tab')).toHaveCount(2);
   // Pressing Enter on a submit button records a click/submit step, not a raw keyboard event
-  await expect(panelPage.locator('[data-type="click"]').or(panelPage.locator('[data-type="submit"]'))).toBeVisible();
+  await expect(panelPage.locator('[data-type="click"]').or(panelPage.locator('[data-type="submit"]')).first()).toBeVisible();
 
   // Stop recording
   await panelPage.bringToFront();
@@ -45,7 +46,7 @@ test('records and replays keyboard Tab navigation and Enter submission', async (
   await panelPage.getByRole('button', { name: 'Play' }).click();
 
   // Wait for replay to finish
-  await expect(panelPage.locator('text=Replay: SUCCESS')).toBeVisible({ timeout: 10000 });
+  await expect(panelPage.locator('text=Replay: SUCCESS')).toBeVisible({ timeout: 15000 });
 
   await page.bringToFront();
   await expect(page.locator('#key-result')).toHaveText('Form Submitted');

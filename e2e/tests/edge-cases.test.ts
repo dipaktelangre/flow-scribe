@@ -33,7 +33,7 @@ test('records and replays sensitive field masking and select dropdown changes', 
   // There should be a select step with value cyberpunk
   await expect(panelPage.locator('text=cyberpunk')).toBeVisible();
   // There should be a click or submit step
-  await expect(panelPage.locator('[data-type="click"]').or(panelPage.locator('[data-type="submit"]'))).toBeVisible();
+  await expect(panelPage.locator('[data-type="click"]').or(panelPage.locator('[data-type="submit"]')).first()).toBeVisible();
 
   // Stop recording
   await panelPage.bringToFront();

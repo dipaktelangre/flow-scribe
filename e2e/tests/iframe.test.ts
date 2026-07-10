@@ -28,7 +28,7 @@ test('records and replays clicks inside nested iframes', async ({ context, exten
 
   // Step 1: Navigate, Step 2: Fill, Step 3: Click/Submit
   await expect(panelPage.locator('[data-type="fill"]')).toBeVisible();
-  await expect(panelPage.locator('[data-type="click"]').or(panelPage.locator('[data-type="submit"]'))).toBeVisible();
+  await expect(panelPage.locator('[data-type="click"]').or(panelPage.locator('[data-type="submit"]')).first()).toBeVisible();
 
   // 5. Stop recording
   await panelPage.bringToFront();
