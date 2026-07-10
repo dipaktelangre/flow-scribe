@@ -14,9 +14,9 @@ test('records and replays keyboard Tab navigation and Enter submission', async (
 
   // Use raw keyboard events to fill the form without clicking
   await page.locator('#first-name').click(); // Initial focus
-  await page.keyboard.type('John');
+  await page.keyboard.type('John', { delay: 100 });
   await page.keyboard.press('Tab');
-  await page.keyboard.type('Doe');
+  await page.keyboard.type('Doe', { delay: 100 });
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
   
